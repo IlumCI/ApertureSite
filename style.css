@@ -1,0 +1,349 @@
+/* Aperture Institute.
+
+   Two references, deliberately crossed. The *arrangement* is linux.org as it
+   stands today: a sticky bar over a grid of cards with a right rail. The
+   *rendering* is SourceForge circa 2005: hard one-pixel bevels, header strips
+   on every box, dense 12px Verdana, underlined links, dotted rules, and not a
+   single soft shadow or rounded corner anywhere.
+
+   The GLaDOS site copies linux.org's 2005 layout in the same two colours, so
+   the palette here is lifted from it unchanged. Only the arrangement moved.
+   The two properties should read as one organisation seen at two moments,
+   rather than as two sites that happen to share a domain.
+
+   The bevel is the whole trick and it is done the period way: light on the top
+   and left, dark on the bottom and right, one pixel each, no blur. box-shadow
+   appears once in this file, as a hard offset with zero blur radius, which is
+   what a 2005 page got by stacking a second bordered div behind the first. */
+
+body {
+  background: #d6d2c4;
+  color: #000;
+  margin: 0;
+  padding: 0;
+  font-family: Verdana, Arial, sans-serif;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+a { color: #964b00; text-decoration: underline; }
+a:visited { color: #6b3600; }
+a:hover { color: #f28c1e; }
+
+#page {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  background: #fff;
+  border-left: 1px solid #8f8a7c;
+  border-right: 1px solid #8f8a7c;
+}
+
+/* --- masthead ------------------------------------------------------- */
+
+#masthead {
+  background: #b35900;
+  border-bottom: 1px solid #6b3600;
+  padding: 10px 14px 9px;
+  overflow: hidden;
+}
+#masthead .mark { display: block; float: left; text-decoration: none; }
+#masthead .mark img { display: block; width: 240px; height: auto; }
+#masthead .tag {
+  float: right;
+  color: #f4e2c8;
+  font-size: 11px;
+  text-align: right;
+  padding-top: 14px;
+  line-height: 1.5;
+}
+#masthead .tag b { color: #fff; }
+
+/* --- tab bar -------------------------------------------------------- */
+
+/* SourceForge tabs: raised, butted together, the current one keyed to the
+   content well below it so the join reads as a folder tab rather than a
+   button. Sticky is the one modern concession, and it is linux.org's. */
+#nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #8f4700;
+  border-bottom: 1px solid #6b3600;
+  padding: 3px 8px 0;
+  overflow: hidden;
+}
+#nav ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; }
+#nav li { margin: 0 2px 0 0; }
+#nav a {
+  display: block;
+  padding: 4px 12px 3px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  text-decoration: none;
+  background: #a35200;
+  border-top: 1px solid #d99a5c;
+  border-left: 1px solid #d99a5c;
+  border-right: 1px solid #5c2f00;
+}
+#nav a:hover { background: #c96500; color: #fff; }
+#nav a.here { background: #fff; color: #6b3600; border-right-color: #8f8a7c; }
+#nav .ext::after { content: " \2197"; font-weight: normal; opacity: .8; }
+
+#crumb {
+  background: #f4e6d0;
+  border-bottom: 1px solid #d8bc94;
+  padding: 4px 14px;
+  font-size: 11px;
+  color: #6b5340;
+}
+#crumb a { text-decoration: none; }
+#crumb a:hover { text-decoration: underline; }
+
+/* --- the summary strip ---------------------------------------------- */
+
+/* Every SourceForge project page opened with a row of counters. Ours carry
+   figures that are checkable rather than flattering -- lines of Rust, count
+   of dependencies -- because a stat nobody can verify is decoration. */
+#stats {
+  border-bottom: 1px solid #b8b2a2;
+  background: #efece2;
+  display: flex;
+  flex-wrap: wrap;
+}
+#stats div {
+  padding: 6px 14px;
+  border-right: 1px solid #cfc9b8;
+  font-size: 11px;
+  color: #5a5346;
+}
+#stats b {
+  display: block;
+  font-family: "Courier New", monospace;
+  font-size: 15px;
+  color: #6b3600;
+  font-weight: bold;
+}
+
+/* --- body grid ------------------------------------------------------ */
+
+#body {
+  padding: 12px 14px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 16px;
+  align-items: start;
+}
+
+h1 {
+  font-size: 20px;
+  font-weight: bold;
+  margin: 0 0 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #b35900;
+}
+h2 {
+  font-size: 15px;
+  font-weight: bold;
+  margin: 20px 0 6px;
+  padding-bottom: 2px;
+  border-bottom: 1px dotted #b8b2a2;
+}
+p { margin: 7px 0; }
+.lead { max-width: 56em; color: #333; font-size: 12px; }
+
+/* --- cards ---------------------------------------------------------- */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.card {
+  background: #fff;
+  border-top: 1px solid #fff;
+  border-left: 1px solid #fff;
+  border-right: 1px solid #8f8a7c;
+  border-bottom: 1px solid #8f8a7c;
+  outline: 1px solid #b8b2a2;
+  box-shadow: 2px 2px 0 #c4bfae;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.card.wide { grid-column: 1 / -1; }
+
+.card .strip {
+  background: #b35900;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 3px 8px;
+  border-bottom: 1px solid #6b3600;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card .strip .k { font-weight: normal; color: #f4e2c8; }
+
+.card .plate { display: block; border-bottom: 1px solid #b8b2a2; background: #f4e6d0; overflow: hidden; }
+.card .plate img {
+  display: block;
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  object-position: top left;
+}
+.card.wide .plate img { height: 240px; }
+
+/* A card with no screenshot gets a monospace plate rather than a stock
+   photograph. A decorative image standing in for a result is the one thing
+   this site should not do. */
+.card .plate.text {
+  height: 170px;
+  background: #2b1a0c;
+  color: #e8d4b8;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  white-space: pre;
+  overflow: hidden;
+}
+.card .plate.text b { color: #f28c1e; font-weight: normal; }
+
+.card .head { display: flex; gap: 9px; padding: 9px 10px 0; }
+.card .when {
+  flex: 0 0 auto;
+  width: 40px;
+  text-align: center;
+  background: #f4e6d0;
+  border: 1px solid #d8bc94;
+  color: #6b3600;
+  line-height: 1.1;
+  padding: 3px 0 4px;
+  height: fit-content;
+}
+.card .when .m { display: block; font-size: 9px; letter-spacing: .5px; }
+.card .when .d { display: block; font-size: 16px; font-weight: bold; }
+.card h3 { margin: 0; font-size: 14px; line-height: 1.3; }
+.card h3 a { text-decoration: none; }
+.card h3 a:hover { text-decoration: underline; }
+
+.card .meta {
+  padding: 5px 10px 0;
+  font-size: 11px;
+  color: #6b5340;
+}
+.card .meta span { margin-right: 10px; white-space: nowrap; }
+.card .body { padding: 3px 10px 10px; color: #333; flex: 1 1 auto; }
+.card .body p { margin: 6px 0; }
+.card .body ul { margin: 6px 0; padding-left: 18px; list-style: square; }
+.card .body li { margin: 2px 0; }
+
+.card .foot {
+  border-top: 1px dotted #b8b2a2;
+  background: #f7f4ec;
+  padding: 6px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.card .go {
+  background: #b35900;
+  color: #fff;
+  text-decoration: none;
+  padding: 2px 10px 3px;
+  font-size: 11px;
+  font-weight: bold;
+  border-top: 1px solid #d99a5c;
+  border-left: 1px solid #d99a5c;
+  border-right: 1px solid #5c2f00;
+  border-bottom: 1px solid #5c2f00;
+}
+.card .go:hover { background: #f28c1e; color: #fff; }
+
+/* Status chips. The vocabulary is deliberately narrow -- released, measured,
+   planned -- so that a card cannot imply more maturity than it has. */
+.chip {
+  display: inline-block;
+  font-size: 10px;
+  padding: 0 6px 1px;
+  border: 1px solid #d8bc94;
+  background: #f4e6d0;
+  color: #6b5340;
+}
+.chip.live { background: #4a7a1e; border-color: #35590f; color: #fff; }
+
+/* --- right rail ----------------------------------------------------- */
+
+#rail { min-width: 0; }
+.box {
+  margin-bottom: 10px;
+  border-top: 1px solid #fff;
+  border-left: 1px solid #fff;
+  border-right: 1px solid #8f8a7c;
+  border-bottom: 1px solid #8f8a7c;
+  outline: 1px solid #b8b2a2;
+}
+.box .t {
+  background: #b35900;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 3px 8px;
+  border-bottom: 1px solid #6b3600;
+}
+.box .c { background: #f4e6d0; padding: 7px 9px; font-size: 11px; }
+.box .c p { margin: 4px 0; }
+.box ul { margin: 4px 0; padding-left: 17px; list-style: square; }
+.box li { margin: 3px 0; }
+.box .rel {
+  display: block;
+  font-family: "Courier New", monospace;
+  font-size: 14px;
+  font-weight: bold;
+  color: #6b3600;
+}
+.box dl { margin: 2px 0; }
+.box dt { color: #6b5340; float: left; clear: left; width: 82px; }
+.box dd { margin: 0 0 0 86px; border-bottom: 1px dotted #d8bc94; }
+.box dd:last-child { border-bottom: 0; }
+
+code {
+  font-family: "Courier New", monospace;
+  background: #f4f4f4;
+  border: 1px solid #ddd;
+  padding: 0 3px;
+  font-size: 11px;
+}
+
+/* --- footer --------------------------------------------------------- */
+
+#footer {
+  clear: both;
+  background: #efece2;
+  border-top: 1px solid #b8b2a2;
+  padding: 9px 14px;
+  font-size: 11px;
+  color: #555;
+}
+#footer p { margin: 3px 0; max-width: 80em; }
+
+/* --- narrow --------------------------------------------------------- */
+
+@media (max-width: 980px) {
+  #body { grid-template-columns: minmax(0, 1fr); }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  #masthead .tag { float: none; text-align: left; padding-top: 8px; }
+  #masthead .mark { float: none; }
+}
+@media (max-width: 520px) {
+  #nav a { padding: 4px 8px 3px; }
+  .card .plate img, .card.wide .plate img, .card .plate.text { height: 140px; }
+  #stats div { flex: 1 0 40%; }
+}

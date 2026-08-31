@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aperture Institute: operating systems and machine reasoning, measured</title>
+<meta name="description" content="Aperture Institute builds operating systems and machine reasoning from scratch, measures them before claiming anything, and publishes the negative results alongside the working ones. Home of GLaDOS, a ring-0 OS in Rust with a language model in the kernel.">
+<meta name="keywords" content="Aperture Institute, GLaDOS, Rust operating system, ring 0 kernel, LLM in kernel, machine reasoning, Globular">
+<link rel="canonical" href="https://aperture.institute/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aperture Institute">
+<meta property="og:title" content="Aperture Institute: operating systems and machine reasoning, measured">
+<meta property="og:description" content="Built from scratch, measured before it is claimed, published with the negative results intact. Home of GLaDOS, a ring-0 OS in Rust with a language model in the kernel.">
+<meta property="og:url" content="https://aperture.institute/">
+<meta property="og:image" content="https://aperture.institute/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Aperture Institute: operating systems and machine reasoning, measured">
+<meta name="twitter:description" content="Built from scratch, measured before it is claimed, published with the negative results intact.">
+<meta name="twitter:image" content="https://aperture.institute/img/og.png">
+<link rel="icon" href="img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Organization","name":"Aperture Institute","url":"https://aperture.institute/","logo":"https://aperture.institute/img/icon-512.png","description":"Operating systems and machine reasoning, built from scratch and measured before being claimed."}
+</script>
+</head>
+<body>
+<div id="page">
+
+<div id="masthead">
+  <a class="mark" href="./"><img src="img/wordmark.png" alt="Aperture Institute" width="666" height="169"></a>
+  <div class="tag">
+    <b>Operating systems and machine reasoning.</b><br>
+    Built from scratch. Measured before it is claimed.
+  </div>
+</div>
+
+<div id="nav">
+  <ul>
+    <li><a class="here" href="./">Home</a></li>
+    <li><a href="#projects">Projects</a></li>
+    <li><a href="#research">Research</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/">GLaDOS</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/download/">Download</a></li>
+    <li><a class="ext" href="https://github.com/IlumCI/GLaDOS">Source</a></li>
+  </ul>
+</div>
+
+<div id="crumb">Home</div>
+
+<div id="stats">
+  <div><b>88,418</b>lines of Rust</div>
+  <div><b>148</b>source files</div>
+  <div><b>0</b>dependencies</div>
+  <div><b>v1.2.28</b>latest release</div>
+  <div><b>6</b>bootable images</div>
+</div>
+
+<div id="body">
+
+<div id="main">
+  <h1>Aperture Institute</h1>
+
+  <p class="lead">Two things get built here: operating systems, and the
+  machinery language models use to decide what to do. Both from scratch, both
+  on hardware we own, and both measured before anything is claimed about them.</p>
+
+  <p class="lead">The results below include the ones that did not work. A
+  reasoning architecture that scored 0.0% is on this page beside a released
+  operating system, because the reason it failed is worth more than the fact
+  that it failed, and because a page showing only successes is not a record of
+  research.</p>
+
+  <h2 id="projects">Projects</h2>
+
+  <div class="cards">
+
+    <div class="card wide">
+      <div class="strip"><span>Operating system</span><span class="k">Rust &middot; x86-64 UEFI &middot; ring 0</span></div>
+      <a class="plate" href="https://glados.aperture.institute/"><img src="img/desktop.png" alt="The GLaDOS desktop running on real hardware"></a>
+      <div class="head">
+        <div class="when"><span class="m">AUG</span><span class="d">31</span></div>
+        <h3><a href="https://glados.aperture.institute/">GLaDOS &mdash; an operating system with a language model in the kernel</a></h3>
+      </div>
+      <div class="meta">
+        <span>2026-08-31</span>
+        <span>v1.2.28</span>
+        <span class="chip live">released</span>
+      </div>
+      <div class="body">
+        <p>A from-scratch, non-Unix operating system in Rust. No user/kernel
+        split, no syscalls, no process isolation, one address space &mdash; so a
+        tool call from the model is a function call rather than a protocol.
+        It boots on real hardware from its own bootable image.</p>
+        <p>Everything under it was written here: the TLS 1.3 client, the X.509
+        chain validation, the NVMe and Ethernet drivers, the FAT reader and
+        writer, the AML interpreter that reads the battery, the window manager,
+        the tokenizer, and the forward pass. The dependency count in the strip
+        above is not a rounding &mdash; the crate has none, by policy.</p>
+        <ul>
+          <li>Signed kernel images, staged before <code>ExitBootServices</code>, with rollback if the trial boot fails</li>
+          <li>A closed-form router that decides in about 1.6&nbsp;ms with no transformer forward pass at all</li>
+          <li>Its own systems language, and a self-modification loop with four judges in front of it</li>
+        </ul>
+      </div>
+      <div class="foot">
+        <span>Free, and the source is published for reading</span>
+        <a class="go" href="https://glados.aperture.institute/">Open &rarr;</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="strip"><span>Research</span><span class="k">post-mortem</span></div>
+      <div class="plate text">$ globular --score
+
+variant                   route
+<b>1</b>  latent field         <b>0.0%</b>
+<b>2</b>  latent re-entry   <b>destructive</b>
+<b>3</b>  best-of-K          <b>+6.7pp</b>
+
+adopted: gate-first routing
+         (agent.rs)</div>
+      <div class="head">
+        <div class="when"><span class="m">AUG</span><span class="d">24</span></div>
+        <h3><a href="https://github.com/IlumCI/GLaDOS/blob/main/design/globular.md">Globular: what survives analysis</a></h3>
+      </div>
+      <div class="meta">
+        <span>2026-08-24</span>
+        <span class="chip">measured</span>
+      </div>
+      <div class="body">
+        <p>A reasoning architecture built on populations of latent
+        hypothesis-agents evolving through field dynamics. Three variants were
+        built and scored against a frozen checkpoint. Two failed, and the
+        headline features of the original turned out to be dead code that never
+        ran.</p>
+        <p>What survived is smaller and duller than the metaphor: selection is
+        the whole value, and a population is worth only as much as the selector
+        in front of it. That one mechanism is in the kernel now.</p>
+      </div>
+      <div class="foot">
+        <span>Three variants, one adopted</span>
+        <a class="go" href="https://github.com/IlumCI/GLaDOS/blob/main/design/globular.md">Read &rarr;</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="strip"><span>Research</span><span class="k">baselines</span></div>
+      <div class="plate text">rail            135M    0.8B     2B
+<b>MMLU</b>           20.0%   30.0%  <b>43.3%</b>
+<b>GSM8K</b>           <b>0.0%</b>    <b>0.0%</b>   <b>0.0%</b>
+<b>NIAH</b>            0/7     6/6    6/6
+<b>Route</b>           0.0%   33.3%  <b>40.0%</b>
+
+chance: MMLU 25%, route ~1.3%</div>
+      <div class="head">
+        <div class="when"><span class="m">AUG</span><span class="d">25</span></div>
+        <h3><a href="https://github.com/IlumCI/GLaDOS/blob/main/design/benchmarks.md">The resident checkpoints, measured</a></h3>
+      </div>
+      <div class="meta">
+        <span>2026-08-25</span>
+        <span class="chip">measured</span>
+      </div>
+      <div class="body">
+        <p>Baselines taken before any capability work, because the rule this
+        project runs under &mdash; measure before building &mdash; needs numbers
+        to protect.</p>
+        <p>GSM8K reads 0.0% for every model including the largest, and that row
+        stays on the page. Small models fail arithmetic, the fix is a tool
+        rather than more parameters, and a benchmark table that quietly dropped
+        its worst row would be worth nothing.</p>
+      </div>
+      <div class="foot">
+        <span>Reproducible from the converted checkpoints</span>
+        <a class="go" href="https://github.com/IlumCI/GLaDOS/blob/main/design/benchmarks.md">Read &rarr;</a>
+      </div>
+    </div>
+
+  </div>
+
+  <h2 id="research">How a result gets published here</h2>
+
+  <p class="lead">Three splits, and the held-out one is read at most three
+  times before its figures print as stale and unquotable. Corpora hold out
+  whole template families rather than sampled instances, because an instance
+  split measures memorisation while looking like generalisation. Anything
+  self-modifying passes four judges, unanimously, or it is reverted and the
+  rejection is written to a ledger.</p>
+
+  <p class="lead">Negative results stay in the tree. Training the adapter head
+  hurts at this data scale; the product-of-experts council does not improve
+  accuracy. Both are recorded, because the reason to know them is the reason
+  they were worth measuring. Sample sizes are stated wherever a figure appears,
+  and figures from runs too small to support a claim are not quoted as one.</p>
+
+  <p class="lead"><a href="https://glados.aperture.institute/wiki/testing.html">How this is tested &rarr;</a></p>
+</div>
+
+<div id="rail">
+
+  <div class="box">
+    <div class="t">Latest release</div>
+    <div class="c">
+      <span class="rel">GLaDOS v1.2.28</span>
+      <p>Released 2026-08-31. Six bootable images, from a 32&nbsp;MB kernel-only
+      build to a 1.8&nbsp;GB image carrying a 2B model.</p>
+      <p><a href="https://glados.aperture.institute/download/">Download &rarr;</a></p>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">At a glance</div>
+    <div class="c">
+      <dl>
+        <dt>Language</dt><dd>Rust</dd>
+        <dt>Target</dt><dd>x86-64 UEFI</dd>
+        <dt>Privilege</dt><dd>ring 0 only</dd>
+        <dt>Syscalls</dt><dd>none</dd>
+        <dt>Dependencies</dt><dd>none</dd>
+        <dt>Telemetry</dt><dd>none</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">Source</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://github.com/IlumCI/GLaDOS">GLaDOS on GitHub</a></li>
+        <li><a href="https://glados.aperture.institute/wiki/">The wiki</a></li>
+        <li><a href="https://glados.aperture.institute/archive/">Release archive</a></li>
+        <li><a href="https://glados.aperture.institute/news/">News</a></li>
+      </ul>
+      <p>Published so it can be read. Redistribution and derivatives need
+      asking.</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">The name</div>
+    <div class="c">
+      <p>Borrowed, and not ours. GLaDOS, Aperture Science and Portal belong to
+      Valve. This is an independent project with no connection to them, and the
+      name is an homage rather than a claim.</p>
+      <p><a href="https://glados.aperture.institute/wiki/aperture-science.html">Where the name comes from &rarr;</a></p>
+    </div>
+  </div>
+
+</div>
+
+</div>
+
+<div id="footer">
+  <p>GLaDOS, Aperture Science and Portal are properties of Valve Corporation. This project is independent and is not affiliated with, endorsed by, or connected to Valve in any way.</p>
+  <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. One file (<code>src/dev/rtl8188eu_tables.rs</code>) is GPL-2.0 from the Linux kernel and carries its own terms; borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
+  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-09-01.</p>
+</div>
+
+</div>
+</body>
+</html>
