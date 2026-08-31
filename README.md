@@ -2,9 +2,29 @@
 
 Official home of <https://aperture.institute/>.
 
-Static HTML and one stylesheet. No build step, no generator, no JavaScript, no
-dependencies. `index.html` and `style.css` are the site; everything else is an
-image or a metadata file.
+Static HTML and one stylesheet, assembled by a 200-line script. No JavaScript,
+no framework, no dependencies beyond a Python interpreter, and nothing to
+install.
+
+## Layout
+
+    content/       page bodies -- the inside of #main, and nothing else
+    build.py       stamps the shared chrome onto each one; also --check
+    style.css      the whole of the design
+    img/           assets, copied from the GLaDOS repo rather than hotlinked
+    *.html         generated; edit content/ instead
+
+```
+python build.py --build     write every page from content/
+python build.py --check     resolve every internal link, non-zero on a break
+```
+
+The generator exists for one reason. Seven pages means seven copies of the
+same navigation, and the sibling repository already records what that costs:
+its download page went stale twice in a row and both times silently, because
+a link that has rotted looks exactly like one that has not until somebody
+clicks it. The chrome is written once, in `build.py`, and `--check` refuses to
+pass on a broken internal link.
 
 ## Why this is a separate repository
 

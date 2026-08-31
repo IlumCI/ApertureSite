@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constrained decoding: making a wrong answer unreachable</title>
+<meta name="description" content="The grammar is built from the live applet table, so an applet that does not exist cannot be spelled. Read-only mode removes applets before sampling rather than checking afterwards.">
+<link rel="canonical" href="https://aperture.institute/research/constrained-decoding.html">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aperture Institute">
+<meta property="og:title" content="Constrained decoding: making a wrong answer unreachable">
+<meta property="og:description" content="The grammar is built from the live applet table, so an applet that does not exist cannot be spelled. Read-only mode removes applets before sampling rather than checking afterwards.">
+<meta property="og:url" content="https://aperture.institute/research/constrained-decoding.html">
+<meta property="og:image" content="https://aperture.institute/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Constrained decoding: making a wrong answer unreachable">
+<meta name="twitter:description" content="The grammar is built from the live applet table, so an applet that does not exist cannot be spelled. Read-only mode removes applets before sampling rather than checking afterwards.">
+<meta name="twitter:image" content="https://aperture.institute/img/og.png">
+<link rel="icon" href="../img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div id="page">
+
+<div id="masthead">
+  <a class="mark" href="../"><img src="../img/wordmark.png" alt="Aperture Institute" width="666" height="169"></a>
+  <div class="tag">
+    <b>Operating systems and machine reasoning.</b><br>
+    Built from scratch. Measured before it is claimed.
+  </div>
+</div>
+<div id="nav">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="/projects/">Projects</a></li>
+    <li><a class="here" href="/research/">Research</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/">GLaDOS</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/download/">Download</a></li>
+    <li><a class="ext" href="https://github.com/IlumCI/GLaDOS">Source</a></li>
+  </ul>
+</div>
+<div id="crumb"><a href="/">Home</a> &rsaquo; <a href="/research/">Research</a> &rsaquo; Constrained decoding</div>
+<div id="body" class="article">
+
+<div id="toc">
+  <div class="box">
+    <div class="t">Contents</div>
+    <div class="c">
+      <ol>
+        <li><a href="#problem">The problem with checking afterwards</a></li>
+        <li><a href="#grammar">A grammar from the live table</a></li>
+        <li><a href="#readonly">Read-only, done properly</a></li>
+        <li><a href="#skills">The bug this caught</a></li>
+        <li><a href="#limits">What it does not do</a></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<article>
+  <h1>Constrained decoding: making a wrong answer unreachable</h1>
+  <p class="byline"><span>2026-09-01</span><span>Aperture Institute</span><span>GLaDOS v1.2.28</span></p>
+
+  <p>Ask a small model to name a command and it will sometimes name a command
+  that does not exist. It will do this confidently, in the right format, with
+  plausible arguments. The usual response is to validate the output and retry.</p>
+
+  <p>That works and it is the wrong shape. Validation makes a bad answer
+  <em>rejected</em>; it was still reachable, the model still spent tokens on it,
+  and the retry is another sample from the same distribution that produced it.
+  The better arrangement is to make the bad answer unreachable, so no amount of
+  sampling can produce it.</p>
+
+  <h2 id="problem">The problem with checking afterwards</h2>
+
+  <p>A check after the fact has three properties that get worse as the system
+  grows. It duplicates the list of valid commands, so the checker and the
+  dispatcher can disagree. It runs after the tokens are spent. And it has to
+  decide what to do on failure, which is a policy question nobody wants to
+  answer at three in the morning.</p>
+
+  <p>A grammar has none of those. It is consulted <em>during</em> sampling, it
+  is built from the same table the dispatcher uses, and there is no failure
+  case to handle because the failure cannot occur.</p>
+
+  <h2 id="grammar">A grammar from the live table</h2>
+
+  <p>The decoder does not choose a command and then spell it. It spells a
+  command, one token at a time, and at every step the grammar computes which
+  tokens could still lead to a valid name and masks the rest before sampling.</p>
+
+  <pre class="term">position 0   candidates: <b>ls</b> <b>cat</b> <b>write</b> <b>remember</b> <b>run</b> ...
+             model samples within that set
+
+position 1   prefix "r" -&gt; candidates: <b>remember</b> <b>run</b>
+             every other token has probability zero
+
+position 2   prefix "re" -&gt; candidates: <b>remember</b>
+             the rest of the name is now forced</pre>
+
+  <p>The important word is <em>live</em>. The grammar is built from the applet
+  table as it exists at that moment, not from a list written alongside it. An
+  applet that has been added is spellable the instant it is added; one that has
+  been removed becomes unspellable. There is no second copy to fall out of
+  date, which is the failure mode a hand-maintained validator has by
+  construction.</p>
+
+  <div class="fig">
+    <div class="t">Improbable vs impossible</div>
+    <div class="c">
+      <p><strong>Prompting</strong> makes a wrong name unlikely. It remains in
+      the distribution, so it happens at scale.</p>
+      <p><strong>Validation</strong> makes it rejected. It was still sampled,
+      still cost tokens, and the retry samples the same distribution.</p>
+      <p><strong>A grammar</strong> gives it no path. There is nothing to
+      reject.</p>
+    </div>
+  </div>
+
+  <h2 id="readonly">Read-only, done properly</h2>
+
+  <p>This is where the design earns itself, and it is the part worth copying.</p>
+
+  <p>The system has a read-only mode: a state in which the model may inspect
+  things but may not change them. The obvious implementation is to let the
+  model choose whatever it likes and refuse the mutating choices. That is a
+  check afterwards, with all three problems above, and one more &mdash; the
+  model spends its budget proposing actions that will be refused, and has no
+  way to learn that from inside the episode.</p>
+
+  <p>Instead, read-only mode <strong>removes the mutating applets from the
+  reachable set before sampling</strong>. The grammar is built from a smaller
+  table. The model is not refused, because it never proposes. From inside the
+  decode there is no such thing as a write applet.</p>
+
+  <p>The distinction sounds academic until you count the ways a check can be
+  bypassed and the ways a missing grammar production can. There is only one of
+  the second kind: put the applet back in the table.</p>
+
+  <h2 id="skills">The bug this caught</h2>
+
+  <p>A worked example, because it shows the failure the technique prevents and
+  a second one it did not.</p>
+
+  <p>The system can compile a successful episode into a reusable skill and
+  store it under a content-addressed name &mdash; something like
+  <code>/ai/tools/learned-3f2a91c4.ai&amp;xi</code>. Skills are then invoked
+  through a <code>run</code> applet.</p>
+
+  <p>The applet <em>name</em> was always decoded under the grammar, so
+  <code>run</code> itself was safe. Its <em>argument</em> was free text. Which
+  meant the model had to spell that hash exactly, from memory, and a skill it
+  could not spell was a skill it could not use &mdash; however good the judges
+  said it was. The adoption machinery worked perfectly and put tools in a
+  toolkit nothing could pick up.</p>
+
+  <p>The fix is the same idea applied one level down: the argument space is
+  enumerable, so enumerate it. The grammar for <code>run</code> is built from
+  the list of stored skills, and the model picks from paths that exist rather
+  than reproducing a hash.</p>
+
+  <p>The honest footnote is that this has not been exercised through a real
+  episode &mdash; that needs a model and minutes of wall time. What is checked
+  at boot is narrower: that every choice offered is a full path to a program
+  that exists.</p>
+
+  <h2 id="limits">What it does not do</h2>
+
+  <p>A grammar constrains <em>form</em>. It has nothing to say about whether
+  the choice was any good.</p>
+
+  <p>The model can still pick a perfectly spellable, perfectly valid applet
+  that is the wrong one for the task. Constrained decoding cannot help with
+  that, and nothing in this piece should be read as claiming otherwise &mdash;
+  which is why the routing accuracy numbers are measured separately, and why
+  <a href="routing-without-inference.html">the thing that actually decides</a>
+  turned out not to be the decoder at all.</p>
+
+  <p>It also does not make a small model good at arithmetic, or at anything
+  else it is bad at. It makes the output well-formed. Those are different
+  claims and conflating them is how benchmark tables become dishonest.</p>
+
+  <p class="seealso"><a href="routing-without-inference.html">Next: the router
+  that never runs the model &rarr;</a></p>
+</article>
+
+<div id="rail">
+
+  <div class="box">
+    <div class="t">In the source</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/constrain.rs">constrain.rs</a> &mdash; the grammar</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/agent.rs">agent.rs</a> &mdash; skill choices</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/sysbox/mod.rs">sysbox/mod.rs</a> &mdash; the applet table</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">The rule</div>
+    <div class="c">
+      <p>Build the constraint from the thing that dispatches, never from a
+      copy of it.</p>
+      <p>Remove choices before sampling, never refuse them after.</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">More</div>
+    <div class="c">
+      <ul>
+        <li><a href="model-in-the-kernel.html">A tool call is a function call</a></li>
+        <li><a href="routing-without-inference.html">Routing without inference</a></li>
+        <li><a href="wrong-without-being-broken.html">Wrong without being broken</a></li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+</div>
+
+<div id="footer">
+  <p>GLaDOS, Aperture Science and Portal are properties of Valve Corporation. This project is independent and is not affiliated with, endorsed by, or connected to Valve in any way.</p>
+  <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. One file (<code>src/dev/rtl8188eu_tables.rs</code>) is GPL-2.0 from the Linux kernel and carries its own terms; borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
+  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-09-01.</p>
+</div>
+
+</div>
+</body>
+</html>

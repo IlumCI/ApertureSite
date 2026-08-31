@@ -1,0 +1,209 @@
+<div id="body" class="article">
+
+<div id="toc">
+  <div class="box">
+    <div class="t">Contents</div>
+    <div class="c">
+      <ol>
+        <li><a href="#class">A class of bug with no symptom</a></li>
+        <li><a href="#rope">RoPE, paired wrongly</a></li>
+        <li><a href="#geometry">Two things Qwen3 states</a></li>
+        <li><a href="#tokenizer">Twelve per cent of the tokens</a></li>
+        <li><a href="#paths">Two paths, one position</a></li>
+        <li><a href="#settle">The only two things that settle it</a></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<article>
+  <h1>A model can be wrong without being broken</h1>
+  <p class="byline"><span>2026-09-01</span><span>Aperture Institute</span><span>GLaDOS v1.2.28</span></p>
+
+  <p>Writing a transformer forward pass from scratch produces a particular kind
+  of bug, and it is not the kind you are braced for. Nothing crashes. No value
+  goes non-finite. No assertion fires. The model loads, runs at the expected
+  speed, and writes fluent, grammatical English.</p>
+
+  <p>It is simply wrong, and it looks exactly like a small model being small.</p>
+
+  <h2 id="class">A class of bug with no symptom</h2>
+
+  <p>This is the trap. A 135-million-parameter model is <em>supposed</em> to be
+  mediocre. When it answers a factual question with something confident and
+  false, the honest first hypothesis is that it is a small model. Every one of
+  the bugs below hid behind that hypothesis, some of them for weeks.</p>
+
+  <p>Four are worth writing down, because each is a different way to be
+  plausibly wrong.</p>
+
+  <h2 id="rope">RoPE, paired wrongly</h2>
+
+  <p>Rotary position embedding rotates pairs of dimensions by an angle that
+  depends on position. The question is which dimensions pair up. There are two
+  conventions: <em>interleaved</em>, pairing <code>2i</code> with
+  <code>2i+1</code>, and <em>rotate-half</em>, pairing <code>i</code> with
+  <code>i + head_dim/2</code>. Anything trained through the mainstream
+  implementations uses the second.</p>
+
+  <p>This kernel used the first, for a long time, and nothing looked broken.
+  Here is why: <strong>both are norm-preserving rotations by exactly the same
+  set of angles.</strong> No value grows, nothing goes to infinity, no
+  numerical drift accumulates. The model remains perfectly well behaved and
+  attends according to a scrambled notion of distance.</p>
+
+  <div class="fig">
+    <div class="t">What it cost</div>
+    <div class="c">
+      <p><b>Interleaved</b><br>
+      &ldquo;The capital of France.&rdquo;<br>
+      then blank lines.</p>
+      <p><b>Rotate-half</b><br>
+      &ldquo;The capital of France is Paris. Paris is a city known
+      for&hellip;&rdquo;</p>
+      <p>Same weights. Same code path. One line different.</p>
+    </div>
+  </div>
+
+  <p>Note that the wrong output is not gibberish. It is a well-formed English
+  sentence that simply stops. That is indistinguishable from a small model
+  losing the thread, which is what it was assumed to be.</p>
+
+  <h2 id="geometry">Two things Qwen3 states</h2>
+
+  <p>Qwen3 differs from Llama in two ways, and neither fails loudly.</p>
+
+  <p><strong>Head width is stated, not derived.</strong> The natural assumption
+  is <code>head_dim = hidden / heads</code>. For this model that would give 64.
+  It is actually 128, declared in the config, so the query projection is
+  <code>[2048, 1024]</code> and the attention path is <em>wider than the
+  residual stream</em>. Derive it instead of reading it and every matrix still
+  multiplies, every shape still lines up, and the attention is computed over
+  the wrong subspace.</p>
+
+  <p><strong>Queries and keys are normalised.</strong> Qwen3 applies RMSNorm to
+  each head's query and key before RoPE. Skip it and, again, nothing errors.</p>
+
+  <p>Both are now recorded per checkpoint in the file header rather than
+  inferred, and older files keep loading because their defaults are exactly the
+  Llama ones. The general lesson is narrow and useful: <strong>a quantity you
+  can derive and also read should be read</strong>, because the derivation
+  encodes an assumption that some architecture will eventually break, silently.</p>
+
+  <h2 id="tokenizer">Twelve per cent of the tokens</h2>
+
+  <p>Before a tokenizer merges anything, it splits text with a regular
+  expression. SmolLM2 uses the GPT-2 pattern. Qwen3 uses the cl100k one, in
+  which a word may be led by any non-alphanumeric character, digits arrive one
+  at a time, and punctuation swallows the newlines that follow it.</p>
+
+  <p>Using the wrong pattern moved about <strong>12% of tokens</strong> on the
+  training corpus. Not 12% of characters mangled &mdash; 12% of tokens
+  different, silently, with no error anywhere. The model was being fed
+  sequences of a shape it had never seen during training, and it responded the
+  way models do: by producing something fluent and worse.</p>
+
+  <p>The tokenizer now carries which pattern its checkpoint trained with, and
+  the host-side converter has a <code>--verify</code> mode that reimplements
+  the kernel's algorithm and diffs it against the reference library. That
+  reimplementation is deliberate. A verifier that shares code with the thing it
+  verifies agrees with it by construction.</p>
+
+  <h2 id="paths">Two paths, one position</h2>
+
+  <p>The last one is not about the architecture, and it is the one most likely
+  to recur in any codebase.</p>
+
+  <p>Processing a prompt and generating a token are separate code paths &mdash;
+  one batched, one incremental. For a long time the batched path ignored
+  adapters entirely. So an adapted model would process its prompt through the
+  frozen weights and then generate through the adapted ones: <strong>the same
+  position computed two different things depending on which path
+  reached it.</strong></p>
+
+  <p>Nothing faulted. No logit went non-finite. And it was unreachable until
+  the first adapter anybody wanted to keep got attached, so it sat there
+  correct-looking for as long as nobody used the feature.</p>
+
+  <p>A related one, worth a sentence because it generalises: a
+  <code>debug_assert</code> in this tree checked that a dimension matched, and
+  the check itself was wrong &mdash; it compared against the wrong length. It
+  never fired, because the whole system is driven in release builds where
+  <code>debug_assert</code> compiles to nothing. A wrong assertion that never
+  runs is indistinguishable from a right one.</p>
+
+  <h2 id="settle">The only two things that settle it</h2>
+
+  <p>None of these has a symptom, so no amount of staring at the output
+  resolves them. Two things do.</p>
+
+  <p><strong>A numeric oracle.</strong> A reference implementation of the same
+  forward pass, in a different language, on the same checkpoint, compared
+  logit by logit. Ours reads the <em>converted</em> file rather than the
+  original, which is the detail that makes it useful: a bug in the conversion
+  shows up there too, so only a genuine kernel bug appears as a mismatch
+  between the two.</p>
+
+  <p><strong>Output containing a fact you can check.</strong> The cheap end of
+  the same test. An instruction-tuned model whose attention path is wired
+  correctly will complete &ldquo;the capital of France is&rdquo; correctly. One
+  with scrambled positions will write a fluent sentence that does not. It takes
+  seconds and it caught the RoPE bug in the end.</p>
+
+  <p>What does not work, and was tried: reading the code carefully. Every one
+  of these bugs was read past repeatedly by people who knew what the code was
+  supposed to do. They are invisible precisely because the wrong version is a
+  reasonable thing to have written.</p>
+
+  <div class="fig">
+    <div class="t">The shape of all four</div>
+    <div class="c">
+      <p>Loads. Runs. No error. No NaN. Correct speed. Fluent output.</p>
+      <p>And wrong.</p>
+    </div>
+  </div>
+
+  <p class="seealso"><a href="/research/">Back to research &rarr;</a></p>
+</article>
+
+<div id="rail">
+
+  <div class="box">
+    <div class="t">In the source</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/model.rs">model.rs</a> &mdash; RoPE, geometry</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/tokenizer.rs">tokenizer.rs</a></li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/tools/reference.py">reference.py</a> &mdash; the oracle</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/tools/tokenizer.py">tokenizer.py --verify</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">Four silent bugs</div>
+    <div class="c">
+      <dl>
+        <dt>RoPE</dt><dd>wrong pairing</dd>
+        <dt>Head width</dt><dd>derived, not read</dd>
+        <dt>QK-Norm</dt><dd>omitted</dd>
+        <dt>Tokenizer</dt><dd>wrong regex</dd>
+      </dl>
+      <p>None raised an error. All four produced fluent text.</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">More</div>
+    <div class="c">
+      <ul>
+        <li><a href="model-in-the-kernel.html">A tool call is a function call</a></li>
+        <li><a href="constrained-decoding.html">Constrained decoding</a></li>
+        <li><a href="routing-without-inference.html">Routing without inference</a></li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+</div>

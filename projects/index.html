@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects -- Aperture Institute</title>
+<meta name="description" content="What is built here. GLaDOS: a from-scratch ring-0 operating system in Rust with a language model running inside the kernel.">
+<link rel="canonical" href="https://aperture.institute/projects/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aperture Institute">
+<meta property="og:title" content="Projects -- Aperture Institute">
+<meta property="og:description" content="What is built here. GLaDOS: a from-scratch ring-0 operating system in Rust with a language model running inside the kernel.">
+<meta property="og:url" content="https://aperture.institute/projects/">
+<meta property="og:image" content="https://aperture.institute/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Projects -- Aperture Institute">
+<meta name="twitter:description" content="What is built here. GLaDOS: a from-scratch ring-0 operating system in Rust with a language model running inside the kernel.">
+<meta name="twitter:image" content="https://aperture.institute/img/og.png">
+<link rel="icon" href="../img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div id="page">
+
+<div id="masthead">
+  <a class="mark" href="../"><img src="../img/wordmark.png" alt="Aperture Institute" width="666" height="169"></a>
+  <div class="tag">
+    <b>Operating systems and machine reasoning.</b><br>
+    Built from scratch. Measured before it is claimed.
+  </div>
+</div>
+<div id="nav">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a class="here" href="/projects/">Projects</a></li>
+    <li><a href="/research/">Research</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/">GLaDOS</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/download/">Download</a></li>
+    <li><a class="ext" href="https://github.com/IlumCI/GLaDOS">Source</a></li>
+  </ul>
+</div>
+<div id="crumb"><a href="/">Home</a> &rsaquo; Projects</div>
+<div id="body">
+
+<div id="main">
+  <h1>Projects</h1>
+
+  <p class="lead">One, for now. This page lists what has been published, and
+  nothing is listed here before it exists somewhere a person can read it.</p>
+
+  <div class="cards">
+
+    <div class="card wide">
+      <div class="strip"><span>Operating system</span><span class="k">Rust &middot; x86-64 UEFI &middot; ring 0</span></div>
+      <a class="plate" href="https://glados.aperture.institute/"><img src="../img/desktop.png" alt="The GLaDOS desktop running on real hardware"></a>
+      <div class="head">
+        <div class="when"><span class="m">AUG</span><span class="d">31</span></div>
+        <h3><a href="https://glados.aperture.institute/">GLaDOS</a></h3>
+      </div>
+      <div class="meta">
+        <span>2026-08-31</span>
+        <span>v1.2.28</span>
+        <span class="chip live">released</span>
+      </div>
+      <div class="body">
+        <p>A from-scratch, non-Unix operating system in Rust, built around a
+        language model that lives inside the kernel. No user/kernel split, no
+        syscalls, no process isolation, one address space.</p>
+        <p>It boots on real hardware from its own image, brings up its own
+        NVMe and Ethernet controllers, speaks TLS 1.3 to the network, reads
+        the battery by interpreting the firmware's own bytecode, and runs a
+        window manager it also wrote.</p>
+      </div>
+      <div class="foot">
+        <span>Free. Six bootable images.</span>
+        <a class="go" href="https://glados.aperture.institute/download/">Download &rarr;</a>
+      </div>
+    </div>
+
+  </div>
+
+  <h2>What is actually in it</h2>
+
+  <p>The claim worth checking on this page is the dependency count, because it
+  is the one that decides what everything else means. The crate has none. The
+  list below is not integration work.</p>
+
+  <table class="data">
+    <tr><th>Area</th><th>Written here</th></tr>
+    <tr><td>Boot</td><td>UEFI application that is itself the kernel &mdash; no ELF loading, no relocation, no handoff ABI. Own page tables after <code>ExitBootServices</code>.</td></tr>
+    <tr><td>Network</td><td>Ethernet, ARP, IPv4, ICMP, UDP, DHCP, DNS, TCP with RFC 6298 retransmission, TLS 1.3, X.509 chain validation.</td></tr>
+    <tr><td>Crypto</td><td>ChaCha20-Poly1305, X25519, P-256 and P-384 ECDSA in Jacobian coordinates, SHA-1/256/512, HKDF, RSA verify. Every one checked against published vectors at boot.</td></tr>
+    <tr><td>Storage</td><td>NVMe driver, FAT16/32 reader, FAT32 writer behind a ranged write gate, and a content-addressed Merkle store.</td></tr>
+    <tr><td>Firmware</td><td>ACPI table parsing and an AML interpreter, because battery state lives behind bytecode the firmware ships and there is no other way to read it.</td></tr>
+    <tr><td>Graphics</td><td>Linear framebuffer, software compositor with row-span diffing, window manager, and three applications.</td></tr>
+    <tr><td>Language</td><td>Aiksi: lexer, parser, tree-walking evaluator, a capability gate, and a code generator that emits x86-64 into the heap and calls it.</td></tr>
+    <tr><td>Model</td><td>Tokenizer, forward pass, int8 kernels, KV cache, constrained decoding, a closed-form router, QDoRA adapters and the backward pass to train them.</td></tr>
+  </table>
+
+  <p>The one exception is stated in the repository and repeated here:
+  <code>src/dev/rtl8188eu_tables.rs</code> holds RTL8188EU initialisation
+  tables taken from Linux's GPL-2.0 rtl8xxxu driver, because there is no other
+  source for them. It is one file, marked as such at the top, and nothing else
+  in the tree came from anywhere.</p>
+
+  <h2>How it is tested</h2>
+
+  <p>There is no <code>cargo test</code>. It is a <code>no_std</code> UEFI
+  binary with no host test runner, so verification is twenty-six selftest
+  sections at boot &mdash; twenty-four of which are also re-runnable on demand
+  as named suites &mdash; plus driving the shell over a serial socket under
+  QEMU. That output is the test suite, and it is printed on every boot.</p>
+
+  <p>What QEMU cannot reach is stated rather than glossed: it models no
+  embedded controller, so every battery figure seen under emulation is the
+  firmware's fallback branch; it emulates an 8139 rather than the 8168 in the
+  target machine; and it has no model of the wireless part at all.</p>
+
+  <h2>The machine</h2>
+
+  <p>One laptop, an MSI GF63 Thin, board MS-16R8. Portability is not claimed.
+  Graphics should carry anywhere UEFI hands over a framebuffer; storage and
+  networking are chip-specific and would need drivers that do not exist.</p>
+</div>
+
+<div id="rail">
+
+  <div class="box">
+    <div class="t">Latest release</div>
+    <div class="c">
+      <span class="rel">GLaDOS v1.2.28</span>
+      <p>Released 2026-08-31.</p>
+      <p><a href="https://glados.aperture.institute/download/">Download &rarr;</a><br>
+      <a href="https://glados.aperture.institute/archive/">Every release &rarr;</a></p>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">At a glance</div>
+    <div class="c">
+      <dl>
+        <dt>Language</dt><dd>Rust</dd>
+        <dt>Lines</dt><dd>88,418</dd>
+        <dt>Files</dt><dd>148</dd>
+        <dt>Target</dt><dd>x86-64 UEFI</dd>
+        <dt>Privilege</dt><dd>ring 0 only</dd>
+        <dt>Syscalls</dt><dd>none</dd>
+        <dt>Dependencies</dt><dd>none</dd>
+        <dt>Licence</dt><dd>source published</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">Documentation</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://glados.aperture.institute/wiki/">The wiki</a></li>
+        <li><a href="https://glados.aperture.institute/wiki/kernel.html">The kernel</a></li>
+        <li><a href="https://glados.aperture.institute/wiki/model.html">The model</a></li>
+        <li><a href="https://glados.aperture.institute/wiki/aiksi.html">Aiksi</a></li>
+        <li><a href="https://glados.aperture.institute/wiki/testing.html">Testing</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">Read about it</div>
+    <div class="c">
+      <p>How the model actually runs in there, written up from the source:</p>
+      <ul>
+        <li><a href="/research/model-in-the-kernel.html">A tool call is a function call</a></li>
+        <li><a href="/research/routing-without-inference.html">Routing without inference</a></li>
+      </ul>
+      <p><a href="/research/">All research &rarr;</a></p>
+    </div>
+  </div>
+
+</div>
+
+</div>
+
+<div id="footer">
+  <p>GLaDOS, Aperture Science and Portal are properties of Valve Corporation. This project is independent and is not affiliated with, endorsed by, or connected to Valve in any way.</p>
+  <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. One file (<code>src/dev/rtl8188eu_tables.rs</code>) is GPL-2.0 from the Linux kernel and carries its own terms; borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
+  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-09-01.</p>
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The router that never runs the model</title>
+<meta name="description" content="A closed-form ridge regression over one hidden state decides which applet to run in about 1.6 ms, with no transformer forward pass, and beats the decoder that does.">
+<link rel="canonical" href="https://aperture.institute/research/routing-without-inference.html">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aperture Institute">
+<meta property="og:title" content="The router that never runs the model">
+<meta property="og:description" content="A closed-form ridge regression over one hidden state decides which applet to run in about 1.6 ms, with no transformer forward pass, and beats the decoder that does.">
+<meta property="og:url" content="https://aperture.institute/research/routing-without-inference.html">
+<meta property="og:image" content="https://aperture.institute/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="The router that never runs the model">
+<meta name="twitter:description" content="A closed-form ridge regression over one hidden state decides which applet to run in about 1.6 ms, with no transformer forward pass, and beats the decoder that does.">
+<meta name="twitter:image" content="https://aperture.institute/img/og.png">
+<link rel="icon" href="../img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div id="page">
+
+<div id="masthead">
+  <a class="mark" href="../"><img src="../img/wordmark.png" alt="Aperture Institute" width="666" height="169"></a>
+  <div class="tag">
+    <b>Operating systems and machine reasoning.</b><br>
+    Built from scratch. Measured before it is claimed.
+  </div>
+</div>
+<div id="nav">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="/projects/">Projects</a></li>
+    <li><a class="here" href="/research/">Research</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/">GLaDOS</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/download/">Download</a></li>
+    <li><a class="ext" href="https://github.com/IlumCI/GLaDOS">Source</a></li>
+  </ul>
+</div>
+<div id="crumb"><a href="/">Home</a> &rsaquo; <a href="/research/">Research</a> &rsaquo; Routing without inference</div>
+<div id="body" class="article">
+
+<div id="toc">
+  <div class="box">
+    <div class="t">Contents</div>
+    <div class="c">
+      <ol>
+        <li><a href="#two">Two ways to decide</a></li>
+        <li><a href="#probe">A 1960 algorithm</a></li>
+        <li><a href="#vote">Three cores, and the real signal</a></li>
+        <li><a href="#negative">Two results that did not work</a></li>
+        <li><a href="#splits">Why the numbers are trustworthy</a></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<article>
+  <h1>The router that never runs the model</h1>
+  <p class="byline"><span>2026-09-01</span><span>Aperture Institute</span><span>GLaDOS v1.2.28</span></p>
+
+  <p>The most common decision this system makes is which applet to run for a
+  given instruction. There are two implementations. One of them uses the
+  language model. The other reads a single hidden state and hands it to a
+  statistical method from 1960 &mdash; and it is more accurate on held-out
+  data.</p>
+
+  <p>That result is the subject of this piece, along with the number that
+  turned out to matter more than accuracy did.</p>
+
+  <h2 id="two">Two ways to decide</h2>
+
+  <p>The first path decodes the applet name token by token under a grammar, so
+  only names that exist are spellable. It is the obvious design and it works.
+  It also costs a transformer forward pass per token of the name.</p>
+
+  <p>The second path never generates anything. It takes the hidden state the
+  model has already computed for the instruction &mdash; one vector &mdash; and
+  runs a linear classifier over it.</p>
+
+  <div class="fig">
+    <div class="t">The router, in full</div>
+    <div class="c">
+      <table>
+        <tr><th>Method</th><td>ridge regression</td></tr>
+        <tr><th>Solved by</th><td>Cholesky, in kernel</td></tr>
+        <tr><th>Parameters</th><td class="n">12,672</td></tr>
+        <tr><th>Time</th><td class="n">~1.6 ms</td></tr>
+        <tr><th>Forward passes</th><td class="n">0</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2 id="probe">A 1960 algorithm</h2>
+
+  <p>The classifier is Widrow-Hoff: least squares with a ridge penalty, which
+  has a closed-form solution. There is no gradient descent, no learning rate,
+  no epochs and no early stopping. You build the normal equations, factor them
+  with Cholesky, and substitute. The answer is exact, it is the same answer
+  every time, and on this problem it takes about 1.6&nbsp;ms.</p>
+
+  <p>Twelve thousand parameters against a checkpoint of several hundred
+  million. It is worth being clear about why that is not as absurd as it
+  sounds: <strong>the hard work has already happened</strong>. The transformer
+  has read the instruction and produced a representation in which the
+  distinctions the router needs are close to linearly separable. The router is
+  not doing the understanding; it is reading a decision that is already
+  present.</p>
+
+  <p>Which also explains the economics that make everything else in this system
+  affordable. The base model is frozen, so a hidden state is a constant, so it
+  can be cached once per example and reused for any number of candidate
+  routers. Training becomes cheap, judging becomes nearly free, and a verdict
+  reached last month can be re-checked today for the price of a dot product.
+  Anything that proposes to fine-tune the attention path is proposing to give
+  that up, which is a real trade and worth naming out loud before it is made.</p>
+
+  <h2 id="vote">Three cores, and the real signal</h2>
+
+  <p>Three independent methods answer the same question: the ridge probe, a
+  hashed n-gram Bayes classifier, and a lexical matcher. Each has a different
+  failure mode, which is the only reason having three is worth anything.</p>
+
+  <p>The probe alone is right about <strong>54.7%</strong> of the time. That is
+  the number people quote, and it is the least interesting one on this page.</p>
+
+  <div class="fig">
+    <div class="t">Agreement is the signal</div>
+    <div class="c">
+      <table>
+        <tr><th>All three agree</th><td class="n">90.3%</td></tr>
+        <tr><th>They split</th><td class="n">~50%</td></tr>
+        <tr><th>Probe alone</th><td class="n">54.7%</td></tr>
+      </table>
+      <p>The gap is what the system acts on, not the accuracy.</p>
+    </div>
+  </div>
+
+  <p>When all three land on the same applet, the answer is right
+  <strong>90.3%</strong> of the time. When they split, it is a coin toss. That
+  gap is far more useful than the headline accuracy, because it is available
+  <em>before</em> committing to the answer, and it costs three cheap
+  classifiers rather than a forward pass.</p>
+
+  <p>So the system does not use the vote to pick. It uses the agreement to
+  decide <em>whether it is confident enough to act at all</em>. Unanimous, and
+  it runs the applet. Split, and it falls through to the expensive path that
+  actually generates. Most decisions are unanimous, so most decisions cost
+  microseconds.</p>
+
+  <p>The physics metaphor that a related research effort was built around
+  survives here in its honest form: agreement as gravity, the core deciding. It
+  turned out to be a gate, not a field.</p>
+
+  <h2 id="negative">Two results that did not work</h2>
+
+  <p>Both stay in the tree, and both are on this page for the same reason.</p>
+
+  <p><strong>Training the adapter head hurts.</strong> At this data scale it
+  makes routing worse, not better. The obvious move &mdash; more capacity on
+  the decision layer &mdash; is the wrong one here, and knowing that is worth
+  more than the experiment cost.</p>
+
+  <p><strong>The product-of-experts council does not improve accuracy.</strong>
+  Combining the three cores' distributions properly, rather than counting
+  agreement, was the theoretically better thing to do. It is not better. The
+  crude count is what ships.</p>
+
+  <p>A negative result is only worth keeping if the reason it was worth
+  measuring still holds afterwards, and it does in both cases: somebody will
+  propose both again.</p>
+
+  <h2 id="splits">Why the numbers are trustworthy</h2>
+
+  <p>None of the above means anything without saying how it was measured, and
+  this project got that wrong three separate times before settling it.</p>
+
+  <p>A grid sweep was once scored on the test set. Cross-validation was once
+  folded by template family in a way that leaked. And the test set itself used
+  to <em>move</em>, because it was defined positionally and the corpus was
+  being appended to &mdash; so every addition silently redefined what "held
+  out" meant.</p>
+
+  <p>What fixed it:</p>
+
+  <ul>
+    <li><strong>Three splits, not two.</strong> Validation is spent freely; the
+    test slice is read once.</li>
+    <li><strong>Whole template families are held out</strong>, never sampled
+    instances. Instances within a family differ only by slot values, so an
+    instance split measures memorisation while looking like
+    generalisation.</li>
+    <li><strong>One place asks for the boundaries.</strong> Reading the
+    constants directly is the bug the arrangement exists to prevent.</li>
+    <li><strong>The test slice carries a budget.</strong> Past three reads, a
+    figure prints as stale and marked unquotable &mdash; because a system that
+    improves itself nightly reads the held-out set nightly, and each read makes
+    the number more optimistic.</li>
+  </ul>
+
+  <p>Sample sizes are stated wherever a figure appears. Numbers from runs too
+  small to support a claim do not become one.</p>
+
+  <p class="seealso"><a href="wrong-without-being-broken.html">Next: a model
+  can be wrong without being broken &rarr;</a></p>
+</article>
+
+<div id="rail">
+
+  <div class="box">
+    <div class="t">In the source</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/probe.rs">probe.rs</a> &mdash; ridge, Cholesky</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/council.rs">council.rs</a> &mdash; the three cores</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/deliberate.rs">deliberate.rs</a> &mdash; the gate</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/vocab.rs">vocab.rs</a> &mdash; the splits</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">Kept negatives</div>
+    <div class="c">
+      <ul>
+        <li>Adapter head training hurts at this scale</li>
+        <li>Product-of-experts does not beat counting</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/design/globular.md">Globular: two of three variants failed</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">More</div>
+    <div class="c">
+      <ul>
+        <li><a href="model-in-the-kernel.html">A tool call is a function call</a></li>
+        <li><a href="constrained-decoding.html">Constrained decoding</a></li>
+        <li><a href="wrong-without-being-broken.html">Wrong without being broken</a></li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+</div>
+
+<div id="footer">
+  <p>GLaDOS, Aperture Science and Portal are properties of Valve Corporation. This project is independent and is not affiliated with, endorsed by, or connected to Valve in any way.</p>
+  <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. One file (<code>src/dev/rtl8188eu_tables.rs</code>) is GPL-2.0 from the Linux kernel and carries its own terms; borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
+  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-09-01.</p>
+</div>
+
+</div>
+</body>
+</html>

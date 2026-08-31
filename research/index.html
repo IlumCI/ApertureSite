@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research -- Aperture Institute</title>
+<meta name="description" content="How a language model runs inside a kernel with no syscalls, no process isolation and one address space. Written up from the source.">
+<link rel="canonical" href="https://aperture.institute/research/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aperture Institute">
+<meta property="og:title" content="Research -- Aperture Institute">
+<meta property="og:description" content="How a language model runs inside a kernel with no syscalls, no process isolation and one address space. Written up from the source.">
+<meta property="og:url" content="https://aperture.institute/research/">
+<meta property="og:image" content="https://aperture.institute/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Research -- Aperture Institute">
+<meta name="twitter:description" content="How a language model runs inside a kernel with no syscalls, no process isolation and one address space. Written up from the source.">
+<meta name="twitter:image" content="https://aperture.institute/img/og.png">
+<link rel="icon" href="../img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div id="page">
+
+<div id="masthead">
+  <a class="mark" href="../"><img src="../img/wordmark.png" alt="Aperture Institute" width="666" height="169"></a>
+  <div class="tag">
+    <b>Operating systems and machine reasoning.</b><br>
+    Built from scratch. Measured before it is claimed.
+  </div>
+</div>
+<div id="nav">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="/projects/">Projects</a></li>
+    <li><a class="here" href="/research/">Research</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/">GLaDOS</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/download/">Download</a></li>
+    <li><a class="ext" href="https://github.com/IlumCI/GLaDOS">Source</a></li>
+  </ul>
+</div>
+<div id="crumb"><a href="/">Home</a> &rsaquo; Research</div>
+<div id="body">
+
+<div id="main">
+  <h1>Research</h1>
+
+  <p class="lead">How a language model runs inside a kernel that has no
+  syscalls, no process isolation and one address space &mdash; and what that
+  arrangement makes cheap that is normally expensive. Each of these is written
+  from the source rather than from the documentation, and every figure in them
+  was measured on the machine rather than estimated.</p>
+
+  <div class="posts">
+
+    <div class="post">
+      <div class="when"><span class="m">SEP</span><span class="d">01</span></div>
+      <div class="txt">
+        <h3><a href="model-in-the-kernel.html">The model is in the kernel, so a tool call is a function call</a></h3>
+        <p class="sub">Address spaces &middot; loading &middot; what disappears</p>
+        <p>Every other assistant sends a tool call somewhere: a socket, a
+        process boundary, a JSON schema, a parser on the far side. Here the
+        model and the NVMe driver are in the same address space at the same
+        privilege level, so the call is a call. What that removes is not
+        latency, it is a whole class of failure.</p>
+      </div>
+    </div>
+
+    <div class="post">
+      <div class="when"><span class="m">SEP</span><span class="d">01</span></div>
+      <div class="txt">
+        <h3><a href="constrained-decoding.html">Constrained decoding: making a wrong answer unreachable</a></h3>
+        <p class="sub">Grammars &middot; the difference between improbable and impossible</p>
+        <p>A model asked to name a command can name one that does not exist.
+        The usual answer is to check afterwards. The better answer is to build
+        the grammar from the live command table so the wrong spelling has no
+        path through the sampler at all &mdash; and to implement read-only mode
+        by removing commands from the reachable set rather than by refusing
+        them after the fact.</p>
+      </div>
+    </div>
+
+    <div class="post">
+      <div class="when"><span class="m">SEP</span><span class="d">01</span></div>
+      <div class="txt">
+        <h3><a href="routing-without-inference.html">The router that never runs the model</a></h3>
+        <p class="sub">Ridge regression &middot; 1960 &middot; a negative result kept</p>
+        <p>Two paths decide which applet to run. One decodes the name under a
+        grammar. The other reads a single hidden state and hands it to a
+        closed-form ridge regression solved by Cholesky in the kernel: 12,672
+        parameters, about 1.6 ms, no transformer forward pass at all. The old
+        one wins, and the interesting number is not its accuracy.</p>
+      </div>
+    </div>
+
+    <div class="post">
+      <div class="when"><span class="m">SEP</span><span class="d">01</span></div>
+      <div class="txt">
+        <h3><a href="wrong-without-being-broken.html">A model can be wrong without being broken</a></h3>
+        <p class="sub">RoPE &middot; QK-Norm &middot; the pre-tokenizer &middot; four silent bugs</p>
+        <p>Four separate mistakes in this tree produced a network that loaded,
+        ran, stayed numerically well behaved, never raised an error and wrote
+        fluent English while being wrong. There is nothing to catch, which is
+        the whole problem. What each one actually cost, and the only two things
+        that ever settle them.</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="rail">
+
+  <div class="box">
+    <div class="t">The rule</div>
+    <div class="c">
+      <p>Measure before building. Three splits, and the held-out one is read at
+      most three times before its figures print as stale and unquotable.</p>
+      <p>Negative results stay in the tree. Two are in these posts.</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">Read the source</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://github.com/IlumCI/GLaDOS/tree/main/src/ai">src/ai</a> &mdash; the model</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/probe.rs">probe.rs</a> &mdash; the router</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/constrain.rs">constrain.rs</a> &mdash; the grammar</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/council.rs">council.rs</a> &mdash; the vote</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/design/benchmarks.md">benchmarks.md</a></li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/design/globular.md">globular.md</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">Prior write-ups</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/design/globular.md">Globular: what survives analysis</a></li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/design/benchmarks.md">The resident checkpoints, measured</a></li>
+      </ul>
+      <p>Both live in the repository, where the code they describe is.</p>
+    </div>
+  </div>
+
+</div>
+
+</div>
+
+<div id="footer">
+  <p>GLaDOS, Aperture Science and Portal are properties of Valve Corporation. This project is independent and is not affiliated with, endorsed by, or connected to Valve in any way.</p>
+  <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. One file (<code>src/dev/rtl8188eu_tables.rs</code>) is GPL-2.0 from the Linux kernel and carries its own terms; borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
+  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-09-01.</p>
+</div>
+
+</div>
+</body>
+</html>

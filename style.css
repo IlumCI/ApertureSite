@@ -389,3 +389,132 @@ code {
   .card .plate img, .card.wide .plate img, .card .plate.text { height: 140px; }
   #stats div { flex: 1 0 40%; }
 }
+
+/* --- section pages -------------------------------------------------- */
+
+/* A three-column body for articles: contents, prose, notes. The middle
+   column lands near 60em at 1600px, which is a readable measure, and the two
+   outside columns carry real content rather than padding -- the alternative
+   was one capped paragraph in the middle of a very wide white field, which is
+   the problem this whole stylesheet keeps circling. Collapses to one column
+   below 1100px, where there is no width to divide. */
+#body.article { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) {
+  #body.article { grid-template-columns: 190px minmax(0, 1fr) 270px; }
+}
+
+#toc { min-width: 0; }
+#toc ol { margin: 4px 0; padding-left: 20px; }
+#toc li { margin: 3px 0; }
+#toc a { text-decoration: none; }
+#toc a:hover { text-decoration: underline; }
+
+article { min-width: 0; }
+article h2 { margin-top: 18px; }
+article h3 { font-size: 13px; margin: 12px 0 3px; }
+article p { margin: 7px 0; }
+article ul, article ol { margin: 7px 0; padding-left: 20px; }
+article li { margin: 3px 0; }
+article ul { list-style: square; }
+
+.byline {
+  font-size: 11px;
+  color: #6b5340;
+  margin: 0 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px dotted #b8b2a2;
+}
+.byline span { margin-right: 12px; }
+
+/* The claim a paragraph is about, pulled out beside it. Numbers on this site
+   are load-bearing and a reader skimming should be able to find them without
+   reading the sentence they are embedded in. */
+.fig {
+  border-top: 1px solid #fff;
+  border-left: 1px solid #fff;
+  border-right: 1px solid #8f8a7c;
+  border-bottom: 1px solid #8f8a7c;
+  outline: 1px solid #b8b2a2;
+  margin: 8px 0 10px;
+}
+.fig .t {
+  background: #b35900;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 3px 8px;
+  border-bottom: 1px solid #6b3600;
+}
+.fig .c { background: #f7f4ec; padding: 7px 9px; font-size: 11px; }
+.fig table { border-collapse: collapse; width: 100%; font-size: 11px; }
+.fig td, .fig th { padding: 2px 6px; border-bottom: 1px dotted #d8bc94; text-align: left; }
+.fig tr:last-child td { border-bottom: 0; }
+.fig th { color: #6b5340; font-weight: normal; }
+.fig .n { font-family: "Courier New", monospace; font-weight: bold; color: #6b3600; }
+
+pre.term {
+  background: #2b1a0c;
+  color: #e8d4b8;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 9px 11px;
+  margin: 9px 0;
+  overflow-x: auto;
+  border: 1px solid #6b3600;
+}
+pre.term b { color: #f28c1e; font-weight: normal; }
+pre.term i { color: #9a8a72; font-style: normal; }
+
+table.data { border-collapse: collapse; margin: 9px 0; font-size: 11px; width: 100%; }
+table.data th, table.data td {
+  border: 1px solid #d8bc94;
+  padding: 3px 7px;
+  text-align: left;
+  vertical-align: top;
+}
+table.data th { background: #f4e6d0; }
+table.data td.n { font-family: "Courier New", monospace; }
+
+/* --- post list ------------------------------------------------------ */
+
+.posts { margin-top: 8px; }
+.post {
+  border-top: 1px solid #fff;
+  border-left: 1px solid #fff;
+  border-right: 1px solid #8f8a7c;
+  border-bottom: 1px solid #8f8a7c;
+  outline: 1px solid #b8b2a2;
+  box-shadow: 2px 2px 0 #c4bfae;
+  background: #fff;
+  margin-bottom: 12px;
+  display: flex;
+  gap: 10px;
+  padding: 9px 10px;
+  align-items: flex-start;
+}
+.post .when {
+  flex: 0 0 auto;
+  width: 40px;
+  text-align: center;
+  background: #f4e6d0;
+  border: 1px solid #d8bc94;
+  color: #6b3600;
+  line-height: 1.1;
+  padding: 3px 0 4px;
+}
+.post .when .m { display: block; font-size: 9px; letter-spacing: .5px; }
+.post .when .d { display: block; font-size: 16px; font-weight: bold; }
+.post .txt { min-width: 0; }
+.post h3 { margin: 0 0 2px; font-size: 14px; }
+.post h3 a { text-decoration: none; }
+.post h3 a:hover { text-decoration: underline; }
+.post p { margin: 3px 0 0; color: #333; }
+.post .sub { font-size: 11px; color: #6b5340; }
+
+.seealso {
+  margin-top: 16px;
+  padding-top: 6px;
+  border-top: 1px solid #b35900;
+  font-weight: bold;
+}

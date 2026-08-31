@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The model is in the kernel, so a tool call is a function call</title>
+<meta name="description" content="What changes when the language model lives in ring 0 with the drivers: no syscalls, no serialisation, and a checkpoint that is never copied.">
+<link rel="canonical" href="https://aperture.institute/research/model-in-the-kernel.html">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aperture Institute">
+<meta property="og:title" content="The model is in the kernel, so a tool call is a function call">
+<meta property="og:description" content="What changes when the language model lives in ring 0 with the drivers: no syscalls, no serialisation, and a checkpoint that is never copied.">
+<meta property="og:url" content="https://aperture.institute/research/model-in-the-kernel.html">
+<meta property="og:image" content="https://aperture.institute/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="The model is in the kernel, so a tool call is a function call">
+<meta name="twitter:description" content="What changes when the language model lives in ring 0 with the drivers: no syscalls, no serialisation, and a checkpoint that is never copied.">
+<meta name="twitter:image" content="https://aperture.institute/img/og.png">
+<link rel="icon" href="../img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div id="page">
+
+<div id="masthead">
+  <a class="mark" href="../"><img src="../img/wordmark.png" alt="Aperture Institute" width="666" height="169"></a>
+  <div class="tag">
+    <b>Operating systems and machine reasoning.</b><br>
+    Built from scratch. Measured before it is claimed.
+  </div>
+</div>
+<div id="nav">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="/projects/">Projects</a></li>
+    <li><a class="here" href="/research/">Research</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/">GLaDOS</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/download/">Download</a></li>
+    <li><a class="ext" href="https://github.com/IlumCI/GLaDOS">Source</a></li>
+  </ul>
+</div>
+<div id="crumb"><a href="/">Home</a> &rsaquo; <a href="/research/">Research</a> &rsaquo; The model is in the kernel</div>
+<div id="body" class="article">
+
+<div id="toc">
+  <div class="box">
+    <div class="t">Contents</div>
+    <div class="c">
+      <ol>
+        <li><a href="#where">Where the model lives</a></li>
+        <li><a href="#loading">Loading it at all</a></li>
+        <li><a href="#call">What a tool call is</a></li>
+        <li><a href="#gate">The gate in front of it</a></li>
+        <li><a href="#cost">What this costs</a></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<article>
+  <h1>The model is in the kernel, so a tool call is a function call</h1>
+  <p class="byline"><span>2026-09-01</span><span>Aperture Institute</span><span>GLaDOS v1.2.28</span></p>
+
+  <p>Every assistant that can do things sends its tool calls somewhere. Across
+  a socket, over a process boundary, through a JSON schema and a parser on the
+  far side that has to decide whether the arguments are real. That boundary is
+  where most of the engineering goes, and most of the failures.</p>
+
+  <p>GLaDOS does not have one. The language model and the NVMe driver are in
+  the same address space at the same privilege level, so when the model
+  decides to read a file, the read is a function call. This piece is about what
+  that arrangement actually removes, and what it costs, because it is not free.</p>
+
+  <h2 id="where">Where the model lives</h2>
+
+  <p>UEFI already hands over long mode, CPL 0 and an identity map, so this UEFI
+  application <em>is</em> the kernel. There is no ELF loading, no relocation, no
+  handoff ABI, and after <code>ExitBootServices</code> it runs on page tables it
+  built itself. There is one address space and no process isolation; nothing is
+  ever mapped out of reach of anything else.</p>
+
+  <p>So the model is not a service the kernel talks to. It is a module in the
+  kernel, sitting beside the TCP stack and the FAT writer, compiled into the
+  same binary and reachable by a direct call.</p>
+
+  <div class="fig">
+    <div class="t">Where a checkpoint sits</div>
+    <div class="c">
+      <table>
+        <tr><th>Weights</th><td class="n">~570 MB</td></tr>
+        <tr><th>Copied to heap</th><td class="n">~140 KB</td></tr>
+        <tr><th>Read as</th><td>&amp;'static [u8]</td></tr>
+        <tr><th>Freed</th><td>never</td></tr>
+      </table>
+      <p>Only the norm weights are copied. Everything else is referenced where
+      the firmware put it.</p>
+    </div>
+  </div>
+
+  <h2 id="loading">Loading it at all</h2>
+
+  <p>There is exactly one moment in the life of this machine when a filesystem
+  exists, and it is before <code>ExitBootServices</code>. After that call the
+  firmware's drivers are gone and nothing can open a file until the kernel's own
+  NVMe and FAT code is running. So the model, the tokenizer and the root
+  certificate bundle are all read in that window, near the top of
+  <code>main</code>, before anything else happens.</p>
+
+  <p>The allocation underneath that is worth knowing about, because it was a
+  bug first. UEFI's <code>allocate_pool</code> is the obvious call and it
+  refuses a request the size of a 1.8&nbsp;GB checkpoint. The failure did not
+  present as an allocation error; it presented as <em>no model</em>, which sent
+  somebody looking at the loader. There is a fallback to
+  <code>allocate_pages</code> now, and a comment naming the checkpoint that
+  forced it.</p>
+
+  <p>What arrives is a pointer and a length, handed out as
+  <code>&amp;'static [u8]</code> and never freed. The model is then
+  <strong>referenced in place</strong> rather than copied: the forward pass
+  indexes into the firmware's pool by arithmetic, and only about 140&nbsp;KB of
+  norm weights are lifted into the heap. On a machine whose heap tops out at
+  320&nbsp;MiB in one contiguous span, copying 570&nbsp;MB was never on the
+  table.</p>
+
+  <p>One consequence that catches people: the checkpoint is identified by its
+  contents, not its filename. The loader tries the GLaDOS layout, then falls
+  back to the llama2.c one. A file named wrongly still loads; a file that is
+  secretly a different format still fails.</p>
+
+  <h2 id="call">What a tool call is</h2>
+
+  <p>The model does not emit JSON. It emits an applet name and its arguments,
+  under a grammar built from the live applet table &mdash; that is
+  <a href="constrained-decoding.html">its own subject</a>. What happens next is
+  the part this piece is about, and it is short. The name resolves to a match
+  arm, the arm calls the function, the function returns a value.</p>
+
+  <pre class="term">model decides   <b>ls /ai/tools</b>
+                     |
+grammar admits   only names in the applet table
+                     |
+dispatch         <b>crate::sysbox::ls(path)</b>
+                     |
+returns          a list, in this address space</pre>
+
+  <p>There is no serialisation anywhere on that path. No schema to keep in sync
+  with the implementation, no parser that can disagree with the writer, no
+  transport that can truncate, no version skew between two halves that ship
+  separately. Those are not latency costs, they are correctness costs, and
+  removing the boundary removes them rather than making them faster.</p>
+
+  <p>The naming is a rule rather than a taste. A builtin is named after the
+  Rust path it calls, flattened: <code>crate::net::tcp::connect</code> becomes
+  <code>tcp_connect</code>, <code>crate::dev::rtc::now</code> becomes
+  <code>rtc_now</code>. The audience is a small model and whoever is reading
+  the kernel source beside it, and both can apply a rule they were told once to
+  a subsystem they have never seen. Hand-picked names read better one at a time
+  and have to be memorised one at a time, which is the cost that matters.</p>
+
+  <h2 id="gate">The gate in front of it</h2>
+
+  <p>An address space with no isolation is only safe if something decides what
+  may be called, and that decision has to be in one place. It is a table:
+  every builtin is a row of <code>(name, Touch, min args, max args)</code>, and
+  dispatch <strong>refuses anything absent from the table before it looks at
+  the match</strong>.</p>
+
+  <div class="fig">
+    <div class="t">Why an allowlist</div>
+    <div class="c">
+      <p>An arm added without a row is unreachable &mdash; dead code, not an
+      ungated capability. A row added without an arm answers "no
+      implementation" &mdash; broken, not dangerous.</p>
+      <p>Neither failure is the dangerous one. That is the whole argument.</p>
+    </div>
+  </div>
+
+  <p>It replaced two denylists. Those were correct for eleven raw builtins and
+  stopped being correct the moment the language was wired to the network,
+  because <strong>a denylist grants by default</strong>: the builtin somebody
+  forgets to add is the one that matters, and it fails open.</p>
+
+  <p><code>Touch</code> has seven classes &mdash; Pure, Read, Write, Net,
+  Model, Draw, Raw &mdash; but the sandbox question stays binary. Pure, Read
+  and Write are allowed to a stored program; everything else needs an operator
+  to trust it by name and hash. That follows from what an operator can actually
+  hold in their head: "may write outside itself but not open sockets" is not a
+  sentence anybody can check a program against.</p>
+
+  <p>The line for Net is whether a packet leaves the machine, which is why
+  listing interfaces is Read and opening a socket is not.</p>
+
+  <h2 id="cost">What this costs</h2>
+
+  <p>Being honest about the trade is the point of writing it down.</p>
+
+  <p><strong>There is no isolation, and that is not a bug to be fixed later.</strong>
+  A language model with function-call access to raw memory and I/O ports is
+  exactly what this design produces. The mitigation is the capability table and
+  operator trust, not a boundary, because there is no boundary.</p>
+
+  <p>It is also why one particular thing is refused outright: no private key
+  ever lives on this machine. One address space, no process isolation, and a
+  model that can read memory is the worst available place to keep one. Signing
+  happens elsewhere, and the kernel only ever verifies.</p>
+
+  <p><strong>Only one thing may hold the model at a time.</strong> Two mutable
+  borrows of the engine at once is undefined behaviour; two callers decoding
+  into one KV cache is not undefined but corrupts the cache, the position and
+  the last token, and produces confident nonsense. So the engine records its
+  holder and a claim is taken for the length of a call, or for a whole episode
+  where one spans many. That replaced a flag-and-id pair per task, which is how
+  a third holder went unnoticed for a while: a nightly job that set neither
+  flag and handed out a second mutable reference to anyone who asked during its
+  twenty seconds.</p>
+
+  <p><strong>A fault is fatal.</strong> Every interrupt vector except the
+  breakpoint diverges. There is no recovery, so a bad pointer anywhere is a
+  halted machine with a register dump rather than an error return. That
+  constrains how anything here is written far more than the absence of
+  syscalls does.</p>
+
+  <p class="seealso"><a href="constrained-decoding.html">Next: making a wrong
+  answer unreachable &rarr;</a></p>
+</article>
+
+<div id="rail">
+
+  <div class="box">
+    <div class="t">In the source</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/main.rs">main.rs</a> &mdash; the load window</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/uefi.rs">uefi.rs</a> &mdash; read_file</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/aiksi/eval.rs">eval.rs</a> &mdash; the allowlist</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/aiksi/kernel.rs">kernel.rs</a> &mdash; the arms</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">The shape of it</div>
+    <div class="c">
+      <dl>
+        <dt>Rings</dt><dd>0 only</dd>
+        <dt>Address spaces</dt><dd>1</dd>
+        <dt>Syscalls</dt><dd>0</dd>
+        <dt>Serialisation</dt><dd>none</dd>
+        <dt>Capability classes</dt><dd>7</dd>
+        <dt>Sandbox answer</dt><dd>binary</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">More</div>
+    <div class="c">
+      <ul>
+        <li><a href="constrained-decoding.html">Constrained decoding</a></li>
+        <li><a href="routing-without-inference.html">Routing without inference</a></li>
+        <li><a href="wrong-without-being-broken.html">Wrong without being broken</a></li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+</div>
+
+<div id="footer">
+  <p>GLaDOS, Aperture Science and Portal are properties of Valve Corporation. This project is independent and is not affiliated with, endorsed by, or connected to Valve in any way.</p>
+  <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. One file (<code>src/dev/rtl8188eu_tables.rs</code>) is GPL-2.0 from the Linux kernel and carries its own terms; borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
+  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-09-01.</p>
+</div>
+
+</div>
+</body>
+</html>
