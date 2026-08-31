@@ -23,21 +23,20 @@ body {
   padding: 0;
   font-family: Verdana, Arial, sans-serif;
   font-size: 12px;
-  line-height: 1.55;
+  line-height: 1.4;
 }
 
 a { color: #964b00; text-decoration: underline; }
 a:visited { color: #6b3600; }
 a:hover { color: #f28c1e; }
 
-#page {
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  background: #fff;
-  border-left: 1px solid #8f8a7c;
-  border-right: 1px solid #8f8a7c;
-}
+/* Full width, and the reason is written down in the GLaDOS stylesheet this one
+   borrows from: the 2005 original was fixed at 850px because screens were
+   1024x768, and reproducing that today is not period accuracy, it is a narrow
+   strip of content between two fields of grey. The prose is capped instead --
+   see .lead -- so lines stay readable while tables, cards and screenshots get
+   the whole window. */
+#page { width: 100%; background: #fff; }
 
 /* --- masthead ------------------------------------------------------- */
 
@@ -113,7 +112,7 @@ a:hover { color: #f28c1e; }
   flex-wrap: wrap;
 }
 #stats div {
-  padding: 6px 14px;
+  padding: 5px 12px;
   border-right: 1px solid #cfc9b8;
   font-size: 11px;
   color: #5a5346;
@@ -129,10 +128,10 @@ a:hover { color: #f28c1e; }
 /* --- body grid ------------------------------------------------------ */
 
 #body {
-  padding: 12px 14px 20px;
+  padding: 10px 12px 14px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 16px;
+  gap: 12px;
   align-items: start;
 }
 
@@ -146,12 +145,12 @@ h1 {
 h2 {
   font-size: 15px;
   font-weight: bold;
-  margin: 20px 0 6px;
+  margin: 14px 0 5px;
   padding-bottom: 2px;
   border-bottom: 1px dotted #b8b2a2;
 }
-p { margin: 7px 0; }
-.lead { max-width: 56em; color: #333; font-size: 12px; }
+p { margin: 4px 0; }
+.lead { max-width: 60em; color: #333; }
 
 /* --- cards ---------------------------------------------------------- */
 
@@ -159,7 +158,7 @@ p { margin: 7px 0; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 .card {
   background: #fff;
@@ -192,29 +191,60 @@ p { margin: 7px 0; }
 .card .plate img {
   display: block;
   width: 100%;
-  height: 170px;
+  height: 150px;
   object-fit: cover;
   object-position: top left;
 }
-.card.wide .plate img { height: 240px; }
+.card.wide .plate img { height: 200px; }
 
 /* A card with no screenshot gets a monospace plate rather than a stock
    photograph. A decorative image standing in for a result is the one thing
    this site should not do. */
+/* Centred, because the block is a fixed number of monospace columns and the
+   card is not. Left-aligned it left a third of the plate as dead black on a
+   wide screen, which is the one place a fixed-width thing inside a fluid one
+   actually shows. */
 .card .plate.text {
-  height: 170px;
+  height: 150px;
   background: #2b1a0c;
   color: #e8d4b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.card .plate.text pre {
+  margin: 0;
   font-family: "Courier New", monospace;
   font-size: 11px;
   line-height: 1.5;
-  padding: 10px 12px;
   white-space: pre;
-  overflow: hidden;
 }
 .card .plate.text b { color: #f28c1e; font-weight: normal; }
 
-.card .head { display: flex; gap: 9px; padding: 9px 10px 0; }
+/* Newspaper columns rather than one 200-character line. The page is fluid, so
+   a paragraph in the full-width card would otherwise run the whole window and
+   the eye would lose its place returning to the left margin. Columns keep the
+   measure readable and still use the width, which capping alone does not. */
+@media (min-width: 1100px) {
+  .card.wide .body { columns: 2; column-gap: 26px; column-rule: 1px dotted #ddd; }
+  .card.wide .body > *:first-child { margin-top: 0; }
+  .card.wide .body p, .card.wide .body ul { break-inside: avoid; }
+  .cols { columns: 2; column-gap: 30px; column-rule: 1px dotted #ddd; max-width: none; }
+  /* No break-inside here, deliberately. An unbreakable paragraph can only
+     occupy one column, so two paragraphs across four columns left half of
+     them empty -- the columns were right and the content could not reach
+     them. Prose flows; the cards keep the rule because their blocks are
+     list items and short paragraphs that read badly when split. */
+  .cols p { margin-top: 0; }
+}
+@media (min-width: 1600px) {
+  .card.wide .body { columns: 3; }
+  .cols { columns: 3; }
+  #wide .cols { columns: 4; }
+}
+
+.card .head { display: flex; gap: 8px; padding: 7px 9px 0; }
 .card .when {
   flex: 0 0 auto;
   width: 40px;
@@ -233,20 +263,20 @@ p { margin: 7px 0; }
 .card h3 a:hover { text-decoration: underline; }
 
 .card .meta {
-  padding: 5px 10px 0;
+  padding: 4px 9px 0;
   font-size: 11px;
   color: #6b5340;
 }
 .card .meta span { margin-right: 10px; white-space: nowrap; }
-.card .body { padding: 3px 10px 10px; color: #333; flex: 1 1 auto; }
-.card .body p { margin: 6px 0; }
-.card .body ul { margin: 6px 0; padding-left: 18px; list-style: square; }
+.card .body { padding: 2px 9px 8px; color: #333; flex: 1 1 auto; }
+.card .body p { margin: 5px 0; }
+.card .body ul { margin: 5px 0; padding-left: 17px; list-style: square; }
 .card .body li { margin: 2px 0; }
 
 .card .foot {
   border-top: 1px dotted #b8b2a2;
   background: #f7f4ec;
-  padding: 6px 10px;
+  padding: 5px 9px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -298,8 +328,8 @@ p { margin: 7px 0; }
   padding: 3px 8px;
   border-bottom: 1px solid #6b3600;
 }
-.box .c { background: #f4e6d0; padding: 7px 9px; font-size: 11px; }
-.box .c p { margin: 4px 0; }
+.box .c { background: #f4e6d0; padding: 6px 8px; font-size: 11px; }
+.box .c p { margin: 3px 0; }
 .box ul { margin: 4px 0; padding-left: 17px; list-style: square; }
 .box li { margin: 3px 0; }
 .box .rel {
@@ -322,13 +352,25 @@ code {
   font-size: 11px;
 }
 
+/* The closing band sits outside the grid on purpose. Inside #main it was
+   capped at the content column while the rail beside it had already run out
+   of boxes, so the bottom third of the page was one narrow strip of prose
+   next to an empty quarter of the window. Out here it gets the whole width,
+   and the columns below give it a readable measure across all of it. */
+#wide {
+  padding: 4px 12px 16px;
+  border-top: 1px dotted #b8b2a2;
+  margin: 0 12px;
+}
+#wide h2 { margin-top: 10px; }
+
 /* --- footer --------------------------------------------------------- */
 
 #footer {
   clear: both;
   background: #efece2;
   border-top: 1px solid #b8b2a2;
-  padding: 9px 14px;
+  padding: 7px 12px;
   font-size: 11px;
   color: #555;
 }
