@@ -116,10 +116,17 @@
 
   <p>Both stay in the tree, and both are on this page for the same reason.</p>
 
-  <p><strong>Training the adapter head hurts.</strong> At this data scale it
-  makes routing worse, not better. The obvious move &mdash; more capacity on
-  the decision layer &mdash; is the wrong one here, and knowing that is worth
-  more than the experiment cost.</p>
+  <p><strong>The gradient-descent head this replaced got worse with every
+  epoch.</strong> Not plateaued &mdash; worse: 30% untrained, 10% after two
+  epochs, 0% after eight. Forty examples across twenty-one classes leaves
+  stochastic gradient descent nothing to do except memorise, and it did.</p>
+
+  <p>That is the whole argument for the closed form. Ridge regression has no
+  learning rate, no epoch count and no schedule, so there is no way for it to
+  drift past the optimum &mdash; it <em>is</em> the optimum for the
+  regularisation chosen. The penalty even has a shallow curve: 0.1 gives 50.9%,
+  1.0 gives 54.7%, 10.0 gives 49.1%. Unlike the head it replaced, no setting of
+  it collapses.</p>
 
   <p><strong>The product-of-experts council does not improve accuracy.</strong>
   Combining the three cores' distributions properly, rather than counting
