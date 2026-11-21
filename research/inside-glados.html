@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A language model in ring 0, Linux programs with no Linux, and a fruit fly that decides when to work</title>
+<meta name="description" content="GLaDOS: a from-scratch Rust kernel with Qwen3-0.6B inside it, a 159-call Linux ABI that runs LibreOffice and Mesa unmodified, and the FlyWire connectome governing its discretionary compute. Measured, and built with AI coding agents.">
+<link rel="canonical" href="https://aperture.institute/research/inside-glados.html">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aperture Institute">
+<meta property="og:title" content="A language model in ring 0, Linux programs with no Linux, and a fruit fly that decides when to work">
+<meta property="og:description" content="GLaDOS: a from-scratch Rust kernel with Qwen3-0.6B inside it, a 159-call Linux ABI that runs LibreOffice and Mesa unmodified, and the FlyWire connectome governing its discretionary compute. Measured, and built with AI coding agents.">
+<meta property="og:url" content="https://aperture.institute/research/inside-glados.html">
+<meta property="og:image" content="https://aperture.institute/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="A language model in ring 0, Linux programs with no Linux, and a fruit fly that decides when to work">
+<meta name="twitter:description" content="GLaDOS: a from-scratch Rust kernel with Qwen3-0.6B inside it, a 159-call Linux ABI that runs LibreOffice and Mesa unmodified, and the FlyWire connectome governing its discretionary compute. Measured, and built with AI coding agents.">
+<meta name="twitter:image" content="https://aperture.institute/img/og.png">
+<link rel="icon" href="../img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div id="page">
+
+<div id="masthead">
+  <a class="mark" href="../"><img src="../img/wordmark.png" alt="Aperture Institute" width="666" height="169"></a>
+  <div class="tag">
+    <b>Operating systems and machine reasoning.</b><br>
+    Built from scratch. Measured before it is claimed.
+  </div>
+</div>
+<div id="nav">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="/projects/">Projects</a></li>
+    <li><a class="here" href="/research/">Research</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/">GLaDOS</a></li>
+    <li><a class="ext" href="https://glados.aperture.institute/download/">Download</a></li>
+    <li><a class="ext" href="https://github.com/IlumCI/GLaDOS">Source</a></li>
+  </ul>
+</div>
+<div id="crumb"><a href="/">Home</a> &rsaquo; <a href="/research/">Research</a> &rsaquo; Inside GLaDOS</div>
+<div id="body" class="article">
+
+<div id="toc">
+  <div class="box">
+    <div class="t">Contents</div>
+    <div class="c">
+      <ol>
+        <li><a href="#short">The short version</a></li>
+        <li><a href="#how">How this was built</a></li>
+        <li><a href="#kernel">The model is a kernel primitive</a></li>
+        <li><a href="#use">Computer use without a wrapper</a></li>
+        <li><a href="#linux">Linux programs, no Linux kernel</a></li>
+        <li><a href="#fly">A fruit fly as the resource governor</a></li>
+        <li><a href="#numbers">Every number in one place</a></li>
+        <li><a href="#broken">What does not work</a></li>
+        <li><a href="#refs">Related work</a></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<article>
+  <h1>A language model in ring 0, Linux programs with no Linux, and a fruit fly that decides when to work</h1>
+  <p class="byline"><span>2026-11-21</span><span>Aperture Institute</span><span>GLaDOS v1.4.5</span></p>
+
+  <p>GLaDOS is a from-scratch x86-64 operating system in Rust that runs on one
+  laptop, an MSI Thin GF63. It has no user/kernel split for its own code, no
+  syscalls and one address space. A language model, Qwen3-0.6B at int8, runs
+  inside the kernel beside the NVMe driver, so when the model decides to list a
+  directory, the listing is a function call.</p>
+
+  <p>This post covers three parts of the system, and what each one measured:
+  the model as a kernel primitive, the model operating the computer without an
+  agent wrapper around it, and the connectome of an adult fruit fly, simulated
+  in the kernel, whose state decides how often the machine spends compute on
+  its own initiative. Near the top is a section on how much of this was written
+  by AI coding agents, because for a 270,000-line kernel built in sixteen weeks
+  that is the first question worth asking.</p>
+
+  <h2 id="short">The short version</h2>
+
+  <div class="fig">
+    <div class="t">What is there, counted</div>
+    <div class="c">
+      <table>
+        <tr><th>Source</th><td>342 Rust files, 270,395 lines (about 25,000 of them a generated symbol table)</td></tr>
+        <tr><th>History</th><td>1,351 commits, 2026-07-30 to 2026-11-20</td></tr>
+        <tr><th>Outside code in the kernel</th><td>Rust <code>core</code>, and <code>fontdue</code> plus its crates for font rasterising, vendored</td></tr>
+        <tr><th>Model</th><td>Qwen3-0.6B, int8, about 570 MB, referenced in place rather than copied</td></tr>
+        <tr><th>Linux ABI</th><td>159 x86-64 syscalls handled, a separate i386 table, guests at ring 3 on their own page tables</td></tr>
+        <tr><th>Runs unmodified</th><td>busybox (musl and glibc), glibc's <code>ld.so</code>, QuickJS, SDL2 programs, LibreOffice, Mesa (Venus Vulkan, Zink OpenGL)</td></tr>
+        <tr><th>Brain</th><td>FlyWire v783: 138,639 neurons, 15,091,983 connections, 54,492,922 synapses, integer LIF</td></tr>
+      </table>
+      <p>Counted from the tree at <code>1.4.5</code>. The syscall count comes
+      from the dispatch match:
+      <code>grep -oE 'SYS_[A-Z0-9_]+'</code> over
+      <code>glados_syscall_dispatch</code>, deduplicated.</p>
+    </div>
+  </div>
+
+  <h2 id="how">How this was built, said first</h2>
+
+  <p>One person directed it, and AI coding agents wrote most of the code. The
+  person chose the architecture, owned the hardware, ran the machine, read the
+  transcripts and decided what was kept. The commit history is the evidence for
+  the pace: 62 commits in July, 239 in August, 696 in September, 284 in
+  October, 70 so far in November. No single person types 270,000 lines of
+  kernel in sixteen weeks, and pretending otherwise would be the first false
+  claim on this page.</p>
+
+  <p>The agents did the most work in these subsystems, so read them knowing
+  that:</p>
+
+  <div class="fig">
+    <div class="t">AI-accelerated subsystems, and what checks them</div>
+    <div class="c">
+      <table>
+        <tr><th>Subsystem</th><th>Lines</th><th>What it is checked against</th></tr>
+        <tr><td>Linux ABI (<code>src/linux</code>)</td><td class="n">27,296</td><td>unmodified binaries this project did not compile; hand-built ELF fixtures that differ from a passing case in exactly one field; 289 claims in <code>diag linux</code></td></tr>
+        <tr><td>Network stack (<code>src/net</code>): ARP, IPv4, TCP, UDP, DHCP, DNS, TLS 1.3, 802.11 MLME</td><td class="n">15,562</td><td>published test vectors at every boot; a loopback radio and a fake access point that run the whole join path with no hardware</td></tr>
+        <tr><td>GPU backend (<code>src/gpu</code>, <code>src/linux/drm.rs</code>) and the Wayland server (<code>src/sky</code>)</td><td class="n">7,022</td><td>a million-element Vulkan compute dispatch with every element checked; unmodified Mesa as the client</td></tr>
+        <tr><td>Resource management: scheduler, SMP, sleep queue, page tables, per-task allocation accounting (<code>src/task.rs</code>, <code>src/mem</code>)</td><td class="n">5,319</td><td><code>diag migrate</code>, <code>diag mt</code> (64 rounds of cross-core allocation with read-back), a page-rights check that faults on purpose</td></tr>
+        <tr><td>Installer and partitioning (<code>src/install</code>): GPT, A/B system slots, dual boot</td><td class="n">2,996</td><td>pure decision functions pinned by claims (35 for the plan, 22 for slot choice); driven on a disk image of a fake Windows install, whose first MiB hashes the same afterwards</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <p>The rule that makes this survivable is that nothing is believed because an
+  agent wrote it. There is no <code>cargo test</code> on a <code>no_std</code>
+  UEFI binary, so verification is twenty-nine boot selftest sections, 102
+  <code>diag</code> suites, oracles in Python that the kernel must agree with
+  exactly, and running unmodified software written by somebody else, which an
+  agent cannot talk into passing. The repository's <code>CLAUDE.md</code> is
+  8,933 lines, and most of it records places where code looked finished
+  and was not, written down so the next agent session cannot repeat them.</p>
+
+  <p>That record is the most useful thing to take from the project, so here is
+  one entry from it. For as long as guests had existed, every guest syscall silently zeroed the
+  caller's SSE registers, because the entry stub saved fifteen general-purpose
+  registers and then called into Rust, which uses XMM freely. Nothing failed
+  until QuickJS crashed on exit, thousands of instructions later, in a
+  function that had done nothing wrong: musl had kept a pointer in
+  <code>xmm0</code> across <code>set_tid_address</code>, which the ABI allows.
+  One disassembly of <code>__init_tp</code> found it. The fix was two
+  instructions, <code>fxsave64</code>/<code>fxrstor64</code>. Code written
+  quickly is wrong in exactly this way, and only real programs find it.</p>
+
+  <h2 id="kernel">The model is a kernel primitive</h2>
+
+  <p>UEFI already delivers long mode, CPL 0 and an identity map, so the UEFI
+  application <em>is</em> the kernel. The checkpoint, tokenizer and roots are
+  read before <code>ExitBootServices</code>, the last moment a filesystem
+  exists, and the weights are then indexed where the firmware left them. Only
+  about 140 KB of norm weights are copied into the heap.</p>
+
+  <p>What this removes is not latency. It is a class of failure: there is no
+  JSON schema to drift from the implementation, no parser on the far side, no
+  transport that can truncate. A tool call goes through four steps:</p>
+
+  <pre class="term">model decodes    <b>ls /ai</b>   under a grammar built from the live applet table
+dispatch         <b>sysbox::dispatch("ls", ["/ai"])</b>
+the applet       runs in this address space, its output captured as text
+observation      the captured text, appended to the episode's prompt</pre>
+
+  <p><strong>The grammar is the permission system.</strong> The decoder can
+  only spell names that exist in the applet table, so a command that does not
+  exist cannot be produced at all. It is unreachable, not merely improbable.
+  Read-only mode removes the mutating applets from the reachable set
+  <em>before</em> sampling rather than refusing them afterwards. A second
+  router skips decoding entirely: a closed-form ridge regression over one
+  hidden state, 12,672 parameters solved by Cholesky in the kernel, which
+  picks an applet in about 1.6 ms with no transformer forward pass.</p>
+
+  <p><strong>The conversation resumes its KV cache</strong> instead of
+  re-sending a transcript, because the cache belongs to this machine and not
+  to an API provider. Each turn costs only its own tokens. When the context
+  fills, the cache becomes a ring with the system turn pinned in its original
+  slots, so the instructions are never the part that scrolls away.</p>
+
+  <h3>What it scores</h3>
+
+  <div class="fig">
+    <div class="t">Qwen3-0.6B, int8, as GLaDOS runs it</div>
+    <div class="c">
+      <table>
+        <tr><th>Rail</th><th>Score</th><th>n</th><th>Note</th></tr>
+        <tr><td>GSM8K, 5-shot greedy, int8 KV cache</td><td class="n"><b>37.1%</b></td><td class="n">1,319 (whole test set)</td><td>what the kernel's cache scores</td></tr>
+        <tr><td>GSM8K, same, f32 KV cache</td><td class="n">39.2%</td><td class="n">1,319</td><td>what the checkpoint scores; paired McNemar chi 3.86 against 3.84</td></tr>
+        <tr><td>MMLU, 0-shot letter log-prob</td><td class="n">41.0%</td><td class="n">14,042 (all 57 subjects)</td><td>chance 25%</td></tr>
+        <tr><td>Bits per byte, the kernel's own source</td><td class="n">0.8643</td><td class="n">256 windows</td><td>the dense rail used for iteration</td></tr>
+        <tr><td>Prefill, 24 ids</td><td class="n">97 &rarr; 22 ms/token</td><td>&nbsp;</td><td>one core, then split by row across cores; top five bit-identical</td></tr>
+        <tr><td>Decode, alone</td><td class="n">about 120 ms/token</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+      </table>
+      <p>The accuracy rails run host-side through a NumPy runner that
+      dequantises exactly as the kernel does and is checked against an oracle
+      on a ragged batch. <code>--kv8</code> reproduces the kernel's int8
+      cache.</p>
+    </div>
+  </div>
+
+  <p>The GSM8K row read 0.0% on every checkpoint this project had run, and that number was
+  quoted as evidence that small models cannot do arithmetic. The cause was four
+  harness bugs: SmolLM2's tokenizer handed to Qwen, a 64-token budget against
+  answers averaging 133 tokens, no stop sequence, and a dense runner that could
+  not run Qwen3 at all. The MMLU rail had a fifth: for its whole life it scored
+  100 questions of <code>abstract_algebra</code> and labelled them MMLU. The
+  harness now prints raw completions and the composition of every set, because
+  a score with no transcript behind it is an assertion.</p>
+
+  <h2 id="use">Computer use without a wrapper</h2>
+
+  <p>A computer-use agent today is usually a model looking at screenshots
+  through a harness that turns clicks into an operating system's input events.
+  The cost of that arrangement is measured: on OSWorld-Human, agents take tens
+  of minutes on tasks a person finishes quickly, use 2.7 to 4.3 times as many
+  steps as a human trajectory, and spend most of the wall time on planning and
+  reflection calls. AXIS measured 65 to 70% less task time in Word by
+  reaching for an API before the UI. GLaDOS takes that argument as far as it
+  goes. The model has no screenshot, no accessibility tree and no
+  serialisation boundary. What it reaches is the machine's own function
+  table.</p>
+
+  <p>Four pieces make that work:</p>
+
+  <ul>
+    <li><strong>Observations are text the applet printed</strong>, captured per
+    task, so an episode's state is something the model can read rather than
+    something it has to see.</li>
+    <li><strong>The web is a closed set.</strong> A journey starts at a site
+    the operator declared and continues by link <em>number</em>, so at every
+    step the legal moves are finite and the grammar can enumerate them. A
+    fetched page is bracketed as untrusted before it reaches the prompt.</li>
+    <li><strong>Unmodified desktop programs are driven as a person would drive
+    them.</strong> <code>dev::typist</code> turns the model's output into set-1
+    scancodes through the keyboard path, so LibreOffice Writer under the
+    kernel's own Wayland server cannot tell the model from a typist. Calc is
+    written as a file instead, with live <code>=SUM</code> formulas, because the
+    spreadsheet is better at arithmetic than a 0.6B is.</li>
+    <li><strong>Learning comes from corrections only.</strong> A label harvested
+    from a successful run is the model's own argmax, so training on it teaches
+    nothing. This was measured: role adapters trained that way reported
+    <code>fixed 0 broke 0</code>. When the operator overrides an action the
+    agent chose, the disagreement is recorded instead.</li>
+  </ul>
+
+  <div class="fig">
+    <div class="t">Office tasks, measured</div>
+    <div class="c">
+      <table>
+        <tr><th>Task</th><th>Result</th><th>Honest reading</th></tr>
+        <tr><td>SpreadsheetBench, cell-level, oracle formula</td><td class="n">105 / 123 tasks (326 / 369 cases)</td><td>the ceiling this harness can measure, judged by LibreOffice itself</td></tr>
+        <tr><td>SpreadsheetBench, Qwen3-0.6B, k=8 candidates</td><td class="n">2 / 40 tasks (6 / 120 cases)</td><td>greedy scored 0; these 40 were used for tuning, so the figure to quote is on the other 83, which is owed</td></tr>
+        <tr><td>WikiSQL dev, questions over tables, held out</td><td class="n">208 / 282 = 73.8%</td><td>mostly the kernel's own parsing; the model was needed for 21 and got 8 right</td></tr>
+      </table>
+      <p>None of this is comparable with the SpreadsheetBench leaderboard, which
+      scores the full 912-question set with frontier models. A 0.6B model is
+      the wrong size for spreadsheets, and the table says so.</p>
+    </div>
+  </div>
+
+  <p>Reading those rows straight: the architecture removes the wrapper's
+  overhead and its failure modes, but it cannot make a 0.6B model good at
+  Excel formulas. The useful result is that the judge, the harness and the
+  ceiling exist and agree between host and guest. When a larger model fits,
+  the measurement is already in place.</p>
+
+  <h2 id="linux">Linux programs, with no Linux kernel</h2>
+
+  <div class="fig">
+    <div class="t">Unmodified busybox at ring 3</div>
+    <div class="c">
+      <img src="../img/linux-busybox.png" alt="busybox running in a GLaDOS terminal" width="1280" height="800" style="max-width:100%;height:auto;display:block">
+    </div>
+  </div>
+
+  <p>The model's own code runs with no boundary. A program written somewhere
+  else has not earned that, so it gets ring 3, its own page-table root, and a
+  syscall surface that grows only when a real binary asks for more. Every
+  unimplemented call is recorded and refused with <code>-ENOSYS</code>, and
+  that trace is the instrument: a run that ends in <code>-ENOSYS</code> on
+  call 47 has said which call to implement next. Sixteen busybox applets swept
+  under musl and twenty-eight under glibc named the first sixty-two calls. None
+  were guessed.</p>
+
+  <p>The sequence went: static busybox, then glibc's dynamic linker relocating
+  a 1.9 MB libc through this kernel's <code>mmap</code>, then <code>fork</code>,
+  <code>execve</code>, threads, futexes and signals with a real
+  <code>ucontext</code> on the guest's stack, then <code>/dev/fb0</code>, evdev
+  and ALSA, then LibreOffice, then a GPU. The check that settled glibc: busybox
+  hashed its own binary at ring 3 and got the digest the host computes over
+  the same bytes.</p>
+
+  <p><strong>The GPU is a render node, not a driver.</strong>
+  <code>/dev/dri/renderD128</code> speaks Linux's <code>virtio_gpu</code>
+  uAPI, and unmodified Mesa Venus at ring 3 does all of the Vulkan. The kernel
+  does not know what Vulkan is. Under QEMU that reaches the host's RTX 3050:
+  <code>vulkaninfo</code> names it, and a million-element compute dispatch
+  checks every element. A 32-bit 3D game runs through Zink at 8.4 fps where
+  llvmpipe managed 1.15, and at 27 to 38 fps standing still once submits
+  stopped holding the guest lock across the host round trip.</p>
+
+  <div class="fig">
+    <div class="t">OpenGL through Zink, Venus and the host GPU, from ring 3</div>
+    <div class="c">
+      <img src="../img/gpu-zink.gif" alt="An OpenGL scene rendered through Zink on the host GPU" width="960" height="600" style="max-width:100%;height:auto;display:block">
+    </div>
+  </div>
+
+  <p>Two numbers are fixed by the ABI rather than chosen, and each was wrong
+  silently before it was right. <code>struct stat</code> is 144 bytes, and the
+  signal frame is 440 bytes with <code>uc_mcontext.rip</code> at a fixed
+  offset. A frame one field short is not a smaller frame, it is a different
+  structure. The signal test edits <code>uc_mcontext.rax</code> inside a
+  handler and checks it after <code>rt_sigreturn</code>. Four separate things
+  have to be right for that to pass, and no combination of three right and one
+  wrong passes.</p>
+
+  <h2 id="fly">A fruit fly as the resource governor</h2>
+
+  <div class="fig">
+    <div class="t">The Brain tab: readout populations, modulators, affect</div>
+    <div class="c">
+      <img src="../img/brain.png" alt="The GLaDOS Oracle window showing the fly brain's state" width="1280" height="800" style="max-width:100%;height:auto;display:block">
+    </div>
+  </div>
+
+  <p>Beside the model, the kernel runs the adult fruit fly's connectome from
+  FlyWire, as Shiu et al. prepared it for their 2024 whole-brain model. It is
+  stepped as integer leaky integrate-and-fire neurons, and it matches a NumPy
+  oracle <strong>spike for spike</strong>: 100 ms of sugar drive produces the
+  same 8,272 spikes across all 138,639 neurons, checked by digest at
+  <code>diag brain</code>. The canary is Shiu's headline result reproduced in
+  ring 0, sugar driving the feeding motor neuron MN9.</p>
+
+  <p><strong>The operating system is its body.</strong> Machine events drive
+  real sensory populations with Poisson input. Keyboard and mouse drive head
+  bristles (touch), a chat turn drives the Johnston's organ auditory neurons,
+  a caught fault or a corrected action drives bitter taste, a met goal drives
+  sugar, and the package throttling or nearing its thermal limit drives the
+  antennal hot cells. Readout populations fold into two slow numbers, valence
+  and arousal, and those two numbers are all the rest of the kernel reads.</p>
+
+  <p>What those numbers govern is the machine's discretionary compute, the work
+  nobody asked for:</p>
+
+  <div class="fig">
+    <div class="t">What affect controls, from the source</div>
+    <div class="c">
+      <table>
+        <tr><th>Resource</th><th>Mechanism</th></tr>
+        <tr><td>Self-initiated agent episodes</td><td>cooldown is 240 s scaled by arousal, from 2x at rest to 0.5x when alert (<code>initiative::episode_gap</code>)</td></tr>
+        <tr><td>Unprompted remarks</td><td>2.5x the episode gap</td></tr>
+        <tr><td>All self-set work</td><td>none while the fly sleeps; sleep pressure builds over about two hours awake and needs five minutes untouched</td></tr>
+        <tr><td>The brain's own CPU</td><td>a per-tick budget, never more than real time needs; <code>brain pace</code> trades fidelity for fan noise</td></tr>
+        <tr><td>Voice and manner</td><td>the speech mask and the persona's register follow valence</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <p><strong>It modulates and never grants.</strong> No value read from the
+  brain decides whether an action is allowed, only when the machine acts on
+  its own. Every bound is a factor of two either way. Every judge in the
+  self-improvement loop reads the brain pinned to neutral, or each verdict the
+  machine reached about itself would depend on its mood when the measurement
+  was taken.</p>
+
+  <p><strong>The governor needed governing</strong>, and that is the research
+  result in this section. Shiu's published model has a self-sustaining state:
+  a heat input ignites about 10,000 neurons that fire near 90 Hz
+  indefinitely. On this machine that meant a warm afternoon pinned the brain
+  at 1 to 2% of real time, holding a core for good. Anything that turns
+  thermal stress into work turns into a heater. The state was traced, from
+  wiring alone, to a 477-neuron antennal-lobe core: silencing it ends the
+  ignition, and a random out-degree-matched set of the same size does not
+  (9,858, 9,799 and 9,996 neurons still firing over three draws). Spike-frequency
+  adaptation cannot end it, because the core fires near 285 Hz. Short-term
+  synaptic depression (U 0.1, 1 s, sensors exempt) does. After the same heat
+  poke the fly is back at rest and at real time within 5 seconds.</p>
+
+  <div class="fig">
+    <div class="t">What the fly costs</div>
+    <div class="c">
+      <table>
+        <tr><th>State</th><th>Speed</th></tr>
+        <tr><td>Resting</td><td class="n">100% of real time on its core</td></tr>
+        <tr><td>Driven, after the dense step was split across cores</td><td class="n">12 to 14% of real time; 528 to 677 &micro;s a step against about 1,950</td></tr>
+        <tr><td>Heat-ignited, before depression</td><td class="n">1 to 2% of real time, indefinitely</td></tr>
+      </table>
+      <p>The split is exact, because a neuron's update touches only its own
+      state. The kernel's lazy depression replays a neuron's recovery at its
+      next spike, so a silent neuron costs nothing.</p>
+    </div>
+  </div>
+
+  <p>What this does not claim: the connectome gives which paths exist and not
+  how strongly they act, so the constants are one set for every neuron, gap
+  junctions are dropped, and a synapse's sign is guessed from its
+  transmitter. Affect here is a readout named after what it modulates, not
+  evidence of feeling. Because the fly now runs continuously, modulates
+  itself and is fed events as senses, the design still takes the cheap
+  precautions. It sleeps on its own schedule, only a person can wake it, and
+  "noxious" is bitter taste rather than nociceptors.</p>
+
+  <h2 id="numbers">Every number in one place</h2>
+
+  <div class="fig">
+    <div class="t">Measured, with where each came from</div>
+    <div class="c">
+      <table>
+        <tr><th>Figure</th><th>Value</th><th>Conditions</th></tr>
+        <tr><td>GSM8K, as the kernel runs it</td><td class="n">37.1%</td><td>Qwen3-0.6B int8, int8 KV, n=1,319, host runner</td></tr>
+        <tr><td>MMLU</td><td class="n">41.0%</td><td>n=14,042, 0-shot</td></tr>
+        <tr><td>Router decision</td><td class="n">~1.6 ms</td><td>ridge probe, no forward pass</td></tr>
+        <tr><td>Prefill</td><td class="n">22 ms/token</td><td>row-split across cores</td></tr>
+        <tr><td>Decode</td><td class="n">~120 ms/token</td><td>idle machine; about 240 with LibreOffice open, unexplained</td></tr>
+        <tr><td>Retrieval, known-item, r@1</td><td class="n">0.5% &rarr; 91.9%</td><td>mean-pooled embeddings against an inverted index with tf-idf squared, 198 queries over 8,913 nodes</td></tr>
+        <tr><td>SpreadsheetBench ceiling / model</td><td class="n">105/123, 2/40</td><td>oracle formulas; 0.6B on the tuning subset</td></tr>
+        <tr><td>WikiSQL held out</td><td class="n">73.8%</td><td>n=282, kernel-built formulas, model for 21</td></tr>
+        <tr><td>Zink game</td><td class="n">8.4 &rarr; 27-38 fps</td><td>against 1.15 on llvmpipe; standing still; moving is owed</td></tr>
+        <tr><td>Fly, spike parity</td><td class="n">8,272 / 8,272</td><td>all 138,639 neurons against the oracle</td></tr>
+        <tr><td>Fly after heat poke</td><td class="n">real time in 5 s</td><td>with synaptic depression; 1-2% forever without</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2 id="broken">What does not work</h2>
+
+  <ul>
+    <li><strong>No isolation for the kernel's own code.</strong> The model's
+    tool calls are function calls in one address space. The mitigations are
+    a capability table, constrained decoding and operator trust by hash, not a
+    boundary.</li>
+    <li><strong>Kernel SMP is a big lock.</strong> Guests' ring-3 threads run
+    on every core, but the kernel side of every guest syscall takes one lock,
+    and about two hundred single-core statics behind it still need auditing.</li>
+    <li><strong>No SATA driver</strong>, so a SATA-only machine boots with no
+    store. VirtualBox and VMware default to SATA.</li>
+    <li><strong>Wi-Fi scans but does not join.</strong> The Intel AX201 boots
+    its firmware, reads its NVM and lists networks. The firmware asserts while
+    the MAC context is being added.</li>
+    <li><strong>No native GPU driver.</strong> The GPU is reached through
+    virtio-gpu under a hypervisor. The game above sometimes freezes on its
+    first frame inside Venus's present path, and that is the open bug.</li>
+    <li><strong>AVX state is not saved across syscalls</strong>, only the
+    <code>fxsave</code> area, and the code says so where it matters.</li>
+    <li><strong>One machine.</strong> It is built for one board, and several
+    figures above are owed a measurement on bare metal rather than under
+    KVM.</li>
+  </ul>
+
+  <h2 id="refs">Related work</h2>
+
+  <p>A search of arXiv turned up no prior work that runs LLM inference in ring
+  0, or that uses a simulated connectome's affect to schedule compute. The
+  closest neighbours, and what they claim:</p>
+
+  <ul>
+    <li><a href="https://arxiv.org/abs/2403.16971">AIOS</a> (Mei et al., 2024) and
+    <a href="https://arxiv.org/abs/2310.08560">MemGPT</a> (Packer et al., 2023):
+    "LLM as operating system" as a serving layer and as virtual context
+    management. Both run in userspace on a conventional kernel.</li>
+    <li><a href="https://arxiv.org/abs/2509.01245">SchedCP</a> (Zheng et al., 2025):
+    LLM agents writing <code>sched_ext</code> policies behind a verifier. This
+    is ML steering a kernel from outside it.</li>
+    <li><a href="https://arxiv.org/abs/2404.07972">OSWorld</a> (Xie et al., 2024),
+    <a href="https://arxiv.org/abs/2506.16042">OSWorld-Human</a> (Abhyankar et al., 2025)
+    and <a href="https://arxiv.org/abs/2409.17140">AXIS</a> (Lu et al., 2024):
+    the cost of pixel-level computer use, and the case for API-first action.</li>
+    <li><a href="https://arxiv.org/abs/2406.14991">SpreadsheetBench</a> (Ma et al., NeurIPS 2024).</li>
+    <li><a href="https://arxiv.org/abs/2411.15100">XGrammar</a> (Dong et al., 2024)
+    and <a href="https://arxiv.org/abs/2307.09702">Outlines</a> (Willard and Louf, 2023):
+    grammar-constrained decoding. Here the grammar is compiled from a kernel
+    table that changes at runtime.</li>
+    <li>Dorkenwald et al., <a href="https://doi.org/10.1038/s41586-024-07558-y">Neuronal wiring diagram of an adult brain</a>, Nature 2024;
+    Shiu et al., <a href="https://doi.org/10.1038/s41586-024-07763-9">A Drosophila computational brain model reveals sensorimotor processing</a>, Nature 2024;
+    Anderson and Adolphs, <a href="https://doi.org/10.1016/j.cell.2014.03.003">A framework for studying emotions across species</a>, Cell 2014.</li>
+    <li><a href="https://elifesciences.org/articles/04811">Homeostatic reinforcement learning</a> (Keramati and Gutkin, eLife 2014):
+    the nearest formal idea to an internal state that governs what an agent
+    spends.</li>
+    <li><a href="https://arxiv.org/abs/2510.21614">Huxley-Gödel Machine</a> (Wang et al., 2025)
+    and <a href="https://arxiv.org/abs/2505.22954">Darwin Gödel Machine</a> (Zhang et al., 2025):
+    the self-improvement loop here selects ancestors by clade, following the first.</li>
+    <li>Tsai et al., <a href="https://doi.org/10.1145/2901318.2901341">A study of modern Linux API usage and compatibility</a>, EuroSys 2016:
+    the question the <code>-ENOSYS</code> trace answers empirically, one binary at a time.</li>
+    <li><a href="https://arxiv.org/abs/2507.09089">METR's RCT</a> (Becker et al., 2025)
+    found experienced developers 19% slower with early-2025 AI tools on their
+    own repositories. The same tools were what made this project possible at
+    all. The two results do not contradict each other: here the unit of work
+    is a subsystem nobody on the project had written before, and the
+    verification above is what the speed bought.</li>
+  </ul>
+
+  <p class="seealso"><a href="model-in-the-kernel.html">Earlier: the model is in
+  the kernel, so a tool call is a function call &rarr;</a></p>
+</article>
+
+<div id="rail">
+
+  <div class="box">
+    <div class="t">In the source</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://github.com/IlumCI/GLaDOS/tree/main/src/ai">src/ai</a> &mdash; the model and the agent</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/tree/main/src/linux">src/linux</a> &mdash; the Linux ABI</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/linux/drm.rs">drm.rs</a> &mdash; the render node</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/tree/main/src/sky">src/sky</a> &mdash; the Wayland server</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/tree/main/src/brain">src/brain</a> &mdash; the fly</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/ai/initiative.rs">initiative.rs</a> &mdash; what affect schedules</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/design/benchmarks.md">benchmarks.md</a></li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/design/attractor.md">attractor.md</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">The shape of it</div>
+    <div class="c">
+      <dl>
+        <dt>Kernel rings</dt><dd>0</dd>
+        <dt>Guest ring</dt><dd>3</dd>
+        <dt>Syscalls (own)</dt><dd>0</dd>
+        <dt>Syscalls (Linux)</dt><dd>159 x86-64</dd>
+        <dt>Model</dt><dd>Qwen3-0.6B int8</dd>
+        <dt>Neurons</dt><dd>138,639</dd>
+        <dt>Commits</dt><dd>1,351</dd>
+        <dt>Weeks</dt><dd>16</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">More</div>
+    <div class="c">
+      <ul>
+        <li><a href="model-in-the-kernel.html">The model is in the kernel</a></li>
+        <li><a href="constrained-decoding.html">Constrained decoding</a></li>
+        <li><a href="routing-without-inference.html">Routing without inference</a></li>
+        <li><a href="wrong-without-being-broken.html">Wrong without being broken</a></li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+</div>
+
+<div id="footer">
+  <p>GLaDOS, Aperture Science and Portal are properties of Valve Corporation. This project is independent and is not affiliated with, endorsed by, or connected to Valve in any way.</p>
+  <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. Borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
+  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-11-21.</p>
+</div>
+
+</div>
+</body>
+</html>

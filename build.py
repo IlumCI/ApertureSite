@@ -41,6 +41,13 @@ PAGES = [
      "How a language model runs inside a kernel with no syscalls, no process "
      "isolation and one address space. Written up from the source.",
      [("Research", None)]),
+    ("research/inside-glados.html", "post-glados", "research",
+     "A language model in ring 0, Linux programs with no Linux, and a fruit fly that decides when to work",
+     "GLaDOS: a from-scratch Rust kernel with Qwen3-0.6B inside it, a 159-call "
+     "Linux ABI that runs LibreOffice and Mesa unmodified, and the FlyWire "
+     "connectome governing its discretionary compute. Measured, and built "
+     "with AI coding agents.",
+     [("Research", "/research/"), ("Inside GLaDOS", None)]),
     ("research/model-in-the-kernel.html", "post-model", "research",
      "The model is in the kernel, so a tool call is a function call",
      "What changes when the language model lives in ring 0 with the drivers: "
@@ -148,8 +155,8 @@ def crumb(trail):
 FOOTER = """
 <div id="footer">
   <p>GLaDOS, Aperture Science and Portal are properties of Valve Corporation. This project is independent and is not affiliated with, endorsed by, or connected to Valve in any way.</p>
-  <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. One file (<code>src/dev/rtl8188eu_tables.rs</code>) is GPL-2.0 from the Linux kernel and carries its own terms; borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
-  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-09-01.</p>
+  <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. Borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
+  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-11-21.</p>
 </div>
 
 </div>
@@ -182,7 +189,7 @@ def sitemap(pages):
     for path, _, _, _, _, _ in pages:
         loc = SITE + "/" + ("" if path == "index.html" else path.replace("index.html", ""))
         pri = "1.0" if path == "index.html" else "0.8"
-        urls.append('<url><loc>%s</loc><lastmod>2026-09-01</lastmod>'
+        urls.append('<url><loc>%s</loc><lastmod>2026-11-21</lastmod>'
                     '<changefreq>weekly</changefreq><priority>%s</priority></url>' % (loc, pri))
     with open(os.path.join(HERE, "sitemap.xml"), "w", encoding="utf-8", newline="\n") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n'
