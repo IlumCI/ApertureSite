@@ -207,7 +207,7 @@ observation      the captured text, appended to the episode's prompt</pre>
     <div class="t">Office tasks, measured</div>
     <div class="c">
       <table>
-        <tr><th>Task</th><th>Result</th><th>Honest reading</th></tr>
+        <tr><th>Task</th><th>Result</th><th>What it means</th></tr>
         <tr><td>SpreadsheetBench, cell-level, oracle formula</td><td class="n">105 / 123 tasks (326 / 369 cases)</td><td>the ceiling this harness can measure, judged by LibreOffice itself</td></tr>
         <tr><td>SpreadsheetBench, Qwen3-0.6B, k=8 candidates</td><td class="n">2 / 40 tasks (6 / 120 cases)</td><td>greedy scored 0; these 40 were used for tuning, so the figure to quote is on the other 83, which is owed</td></tr>
         <tr><td>WikiSQL dev, questions over tables, held out</td><td class="n">208 / 282 = 73.8%</td><td>mostly the kernel's own parsing; the model was needed for 21 and got 8 right</td></tr>
@@ -316,6 +316,14 @@ observation      the captured text, appended to the episode's prompt</pre>
       </table>
     </div>
   </div>
+
+  <p><strong>What is wired and what is decided.</strong> The mapping from
+  arousal to a cooldown is a hand-written linear function, and the gates are
+  ordinary kernel code. The connectome contributes the two numbers going into
+  them, and nothing else. What it decides is how hard the sensory events of
+  the last few minutes drove approach, avoidance and arousal circuits that
+  nobody wrote, including when it falls asleep. That is a narrower claim than
+  "the fly runs the machine", and it is the accurate one.</p>
 
   <p><strong>It modulates and never grants.</strong> No value read from the
   brain decides whether an action is allowed, only when the machine acts on
@@ -440,6 +448,13 @@ observation      the captured text, appended to the episode's prompt</pre>
     <li><a href="https://arxiv.org/abs/2510.21614">Huxley-Gödel Machine</a> (Wang et al., 2025)
     and <a href="https://arxiv.org/abs/2505.22954">Darwin Gödel Machine</a> (Zhang et al., 2025):
     the self-improvement loop here selects ancestors by clade, following the first.</li>
+    <li>Rust kernels with a Linux ABI:
+    <a href="https://github.com/nuta/kerla">Kerla</a>,
+    <a href="https://github.com/maestro-os/maestro">Maestro</a>,
+    <a href="https://github.com/asterinas/asterinas">Asterinas</a>, and
+    gVisor's Sentry in Go. Those set out to be Linux. GLaDOS's own code has no
+    syscalls at all, and the Linux ABI is a guest compatibility layer, closer
+    in spirit to FreeBSD's Linuxulator or WSL1 than to a Linux replacement.</li>
     <li>Tsai et al., <a href="https://doi.org/10.1145/2901318.2901341">A study of modern Linux API usage and compatibility</a>, EuroSys 2016:
     the question the <code>-ENOSYS</code> trace answers empirically, one binary at a time.</li>
     <li><a href="https://arxiv.org/abs/2507.09089">METR's RCT</a> (Becker et al., 2025)
