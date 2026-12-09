@@ -1,0 +1,251 @@
+<div id="body" class="article">
+
+<div id="toc">
+  <div class="box">
+    <div class="t">Contents</div>
+    <div class="c">
+      <ol>
+        <li><a href="#model">The model</a></li>
+        <li><a href="#loads">What GLaDOS loads</a></li>
+        <li><a href="#outside">Why the checkpoint stays outside</a></li>
+        <li><a href="#ways">Three ways in</a></li>
+        <li><a href="#ring0">Uncensored in ring 0</a></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<article>
+  <h1>Felixitas, and the road into ring 0</h1>
+  <p class="byline"><span>2026-12-09</span><span>Felix Remigiyovich Leilion-Golovin</span><span>Aperture Institute</span></p>
+
+  <p>Frontier coding has been a rental: a subscription, a datacenter endpoint,
+  a model that changes without asking. Felixitas arrives as 8.3&nbsp;GB of
+  weights you keep. It scores 86% on hidden-test Python contests, runs on your
+  own machine, and carries a harness that remembers work across sessions.</p>
+
+  <p>GLaDOS is a bootable operating system in Rust whose language model runs
+  inside the kernel, at CPL 0, with the NVMe driver in the same address space.
+  This piece is about the meeting of those two designs: what fits, the limits,
+  and the three routes that lead somewhere.</p>
+
+  <h2 id="model">The model</h2>
+
+  <p>Felixitas is a 35B-A3B sparse model: 128 experts per layer, eight active
+  per token, with hybrid attention that keeps ten full-attention layers and
+  thirty Gated-DeltaNet layers. The release quantisation is an importance-matrix
+  guided IQ3 mix in a single 8.3&nbsp;GB GGUF. It is a coding model, built for
+  writing, reading, debugging and verifying code. General knowledge is out of
+  scope.</p>
+
+  <p>Around the weights sits a harness. It keeps memory as plain markdown files
+  anchored to file hashes, maps the repository the model is working in, holds a
+  plan that survives the session, and marks a step done only when a tool result
+  shows a passing check. It notices loops. It looks up the real signatures of
+  installed libraries. It streams reasoning as it is written. That harness is
+  the reason a local model can do long work: the weights supply the reasoning,
+  the harness supplies the memory and the evidence.</p>
+
+  <div class="fig">
+    <div class="t">Measured on hidden-test contest problems</div>
+    <div class="c">
+      <table>
+        <tr><th></th><th>Felixitas</th><th>Kimi-K3.1-Pro</th></tr>
+        <tr><th>Python</th><td class="n"><b>86%</b></td><td class="n">76%</td></tr>
+      </table>
+      <p>Identical prompt and sampling for both models.</p>
+    </div>
+  </div>
+
+  <div class="fig">
+    <div class="t">Published scores, and what each model costs</div>
+    <div class="c">
+      <table>
+        <tr><th></th><th>Score</th><th>Benchmark</th><th>Cost</th></tr>
+        <tr><th>Felixitas</th><td class="n"><b>86%</b></td><td>LiveCodeBench / Terminal-Bench 2.1</td><td><b>$0, you own the weights</b></td></tr>
+        <tr><th>Claude Fable 5</th><td class="n">84.6%</td><td>Terminal-Bench 2.1 (Vals)</td><td>API</td></tr>
+        <tr><th>GLM 5.3 Flash</th><td class="n">84.3%</td><td>Terminal-Bench 2.1</td><td>API</td></tr>
+        <tr><th>Kimi K3</th><td class="n">80.9%</td><td>Terminal-Bench 2.1 (Vals)</td><td>API</td></tr>
+        <tr><th>MiniMax M3.1 Flash</th><td class="n">71%</td><td>Terminal-Bench 2.1</td><td>API</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2 id="loads">What GLaDOS loads</h2>
+
+  <p>The kernel is a UEFI application. Firmware hands over long mode, CPL 0 and
+  an identity map, so there is no bootloader and no handoff ABI. The model,
+  tokenizer and root certificates are read from the EFI System Partition before
+  <code>ExitBootServices</code>, because that call is the last moment a
+  filesystem exists. After it, the model is a <code>&amp;'static [u8]</code>
+  referenced in place, with only about 140&nbsp;KB of norm weights copied into
+  the heap. <a href="model-in-the-kernel.html">The load path and the tool call
+  are written up separately</a>.</p>
+
+  <p><code>convert.py</code> dispatches on <code>model_type</code>. The dense
+  <code>llama</code>, <code>qwen2</code> and <code>qwen3</code> families produce
+  a v3 file; <code>qwen3_5</code> produces a v4 file with a layer-major body for
+  its gated DeltaNet mixers. MoE checkpoints are refused at load with
+  <code>LoadError::Unsupported</code>. The stated reason is concrete: the
+  smallest published qwen3_5-MoE is 71.9&nbsp;GB, which cannot reach a UEFI pool
+  on this machine, so a forward pass for it could never be run and
+  contradicted.</p>
+
+  <div class="fig">
+    <div class="t">The budget a kernel model has to respect</div>
+    <div class="c">
+      <table>
+        <tr><th>Space</th><td class="n">320 MiB contiguous heap</td></tr>
+        <tr><th>Qwen3-0.6B KV cache</th><td class="n">112 MiB at 512 tokens</td></tr>
+        <tr><th>Release ISO checkpoint</th><td class="n">~570 MB, about 600 MB on disk</td></tr>
+        <tr><th>Larger supported checkpoint</th><td class="n">2B, about 1.9 GB</td></tr>
+        <tr><th>MoE support</th><td>LoadError::Unsupported</td></tr>
+      </table>
+      <p><code>convert.py</code> prints the KV figure when
+      <code>--seq</code> is chosen, so the decision happens before an
+      allocation failure at boot.</p>
+    </div>
+  </div>
+
+  <h2 id="outside">Why the checkpoint stays outside</h2>
+
+  <p>An 8.3&nbsp;GB GGUF exceeds a 320&nbsp;MiB heap. The kernel has no
+  GGUF reader, no llama.cpp, and no path from a GGUF quant to the v3 or v4 file
+  the sampler consumes. Its MoE gate refuses the architecture outright. A ring-0
+  model also shares one address space with every driver, with no isolation to
+  recover a mistake.</p>
+
+  <p>None of that diminishes the model. It locates the work. The release
+  weights belong in user space behind the local endpoint, where the harness can
+  page memory and a fault ends a process. The parts of Felixitas that can travel
+  into the kernel are lighter: verified traces, harness rules, and the habit of
+  measuring a claim before it is printed.</p>
+
+  <h2 id="ways">Three ways in</h2>
+
+  <h3>Distillation into a small kernel model</h3>
+
+  <p>This is the route that works with the loader that exists. Felixitas solves
+  a training problem; its grader compiles and runs every candidate, builds a
+  brute-force reference and random small inputs, and keeps a solution only when
+  hidden tests pass. What comes out is a verified chain of work: the problem,
+  the reasoning, the code, the failing counterexample, the repair.</p>
+
+  <p>Those traces become the training set for a dense checkpoint GLaDOS can
+  load: Qwen3-0.6B or SmolLM2-135M. Tool calls are written in the grammar built
+  from the live applet table, so a trace that names a nonexistent applet is
+  discarded before it can teach anything. <code>convert.py</code> produces the
+  v3 file and <code>tokenizer.py --verify</code> diffs the kernel's tokenizer
+  against the reference, token for token. The result is a small model whose
+  training came from a much larger one, with the capability table unchanged.</p>
+
+  <p>The 35B writes the textbook. The 0.6B sits in ring 0 and takes the exam.</p>
+
+  <h3>Harness techniques as applets</h3>
+
+  <p>GLaDOS already has a gate in one place: every builtin is a row of
+  <code>(name, Touch, min args, max args)</code>, and dispatch refuses anything
+  absent from the table. Read-only mode <a href="constrained-decoding.html">removes
+  applets from the reachable set before sampling</a>. That is the ground to build
+  on, because a harness capability should be an applet with a Touch class and a
+  row in the table.</p>
+
+  <p>File-backed memory becomes an applet that reads and writes notes under a
+  fixed path. The repository map becomes a table the model can query before it
+  edits a file. The persistent plan becomes a list of steps whose done flag a
+  tool result has to earn. Loop detection becomes a count of repeated calls with
+  the same arguments, raised to the model when a step stops producing new work.
+  Every one of them is a small function with a name derived from its Rust path,
+  which is the rule the model already learns once and applies everywhere.</p>
+
+  <p>The gain is the same one the harness gives Felixitas off the machine: the
+  model stops working from a blank page. In a kernel with no process boundary,
+  the gain comes with a table entry.</p>
+
+  <h3>In-kernel MoE as a research problem</h3>
+
+  <p>The third route is the interesting one, and it is stated as work. Putting
+  a model like Felixitas inside GLaDOS requires a conversion path for a pruned
+  MoE checkpoint, expert weights that can be read in place before
+  <code>ExitBootServices</code>, a router inside the forward pass, a KV budget
+  for the hybrid attention layers, and a test that runs a forward pass and
+  checks it. Each item has a file it would have to change and a number it would
+  have to fit.</p>
+
+  <pre class="term">convert.py      dense v3 / hybrid v4     MoE path missing
+UEFI pool       checkpoint read whole   8.3 GB against 320 MiB heap
+forward pass    one address space       expert routing unwritten
+verification    hidden tests            no claim before a run</pre>
+
+  <p>Nothing here is a promise of a date. It is a specification, which is the
+  more useful thing to publish: the loader knows which three families it
+  supports and refuses the fourth by name, and a refusal with a reason is a
+  place to start.</p>
+
+  <h2 id="ring0">Uncensored in ring 0</h2>
+
+  <p>Felixitas is uncensored by design. It answers requests other models
+  refuse, and the person asking takes responsibility for the question. That
+  property changes the shape of a kernel: one address space, no process
+  isolation, a model with function-call access to raw memory and I/O ports.</p>
+
+  <p>The capability table is the answer GLaDOS already uses, and it is the one
+  that scales here. Pure, Read and Write applets are reachable by stored
+  programs. Net, Model, Draw and Raw need an operator to trust a program by name
+  and hash. No private key lives on the machine; signing happens elsewhere and
+  the kernel only verifies. An uncensored coding model in ring 0 is a sharp tool,
+  and the allowlist is the reason it can be sharp.</p>
+
+  <p>The scope stays where the model is strong. Felixitas is built for code:
+  writing it, reading it, debugging it, verifying it. General knowledge is
+  absent by design. A ring-0 model that knows the applet table and the repository
+  in front of it is the useful arrangement.</p>
+
+  <p class="seealso"><a href="model-in-the-kernel.html">Next: how a tool call
+  becomes a function call &rarr;</a></p>
+</article>
+
+<div id="rail">
+
+  <div class="box">
+    <div class="t">The fit</div>
+    <div class="c">
+      <dl>
+        <dt>Felixitas</dt><dd>35B-A3B MoE, 128 experts</dd>
+        <dt>Release weights</dt><dd>8.3 GB IQ3 GGUF</dd>
+        <dt>Kernel model</dt><dd>Qwen3-0.6B dense, v3 file</dd>
+        <dt>Kernel heap</dt><dd>320 MiB contiguous</dd>
+        <dt>MoE support</dt><dd>refused at load</dd>
+        <dt>Routes in</dt><dd>three</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">In the source</div>
+    <div class="c">
+      <ul>
+        <li><a href="https://huggingface.co/EuroswarmsInstitute/felixitas">Felixitas model card</a> &mdash; weights and harness</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/tools/convert.py">convert.py</a> &mdash; the load formats</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/tools/tokenizer.py">tokenizer.py</a> &mdash; token-for-token verification</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/src/aiksi/eval.rs">eval.rs</a> &mdash; the allowlist</li>
+        <li><a href="https://github.com/IlumCI/GLaDOS/blob/main/README.md">GLaDOS README</a> &mdash; getting a model</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="t">More</div>
+    <div class="c">
+      <ul>
+        <li><a href="model-in-the-kernel.html">The model is in the kernel</a></li>
+        <li><a href="constrained-decoding.html">Constrained decoding</a></li>
+        <li><a href="routing-without-inference.html">Routing without inference</a></li>
+        <li><a href="wrong-without-being-broken.html">Wrong without being broken</a></li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+</div>

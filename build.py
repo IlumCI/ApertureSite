@@ -65,6 +65,12 @@ PAGES = [
      "produce a network that loads, runs, stays numerically well behaved and "
      "writes fluent text while being wrong.",
      [("Research", "/research/"), ("Wrong without being broken", None)]),
+    ("research/felixitas-and-glados.html", "post-felixitas", "research",
+     "Felixitas, and the road into ring 0",
+     "A local 35B-A3B coding model with measured results, and the three routes "
+     "by which its verified traces, harness and architecture could meet a "
+     "ring-0 operating system.",
+     [("Research", "/research/"), ("Felixitas and GLaDOS", None)]),
 ]
 
 NAV = [
@@ -106,8 +112,31 @@ def head(path, title, desc):
 <link rel="icon" href="{up}img/icon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="{up}img/icon-180.png">
 <link rel="stylesheet" href="{up}style.css">
+<script>
+(function () {{
+  try {{
+    var t = localStorage.getItem('aperture-theme');
+    if (t === 'light' || t === 'dark')
+      document.documentElement.setAttribute('data-theme', t);
+  }} catch (e) {{}}
+}})();
+document.addEventListener('DOMContentLoaded', function () {{
+  var b = document.querySelector('[data-theme-toggle]');
+  if (!b) return;
+  b.addEventListener('click', function () {{
+    var root = document.documentElement;
+    var dark = root.getAttribute('data-theme') === 'dark' ||
+      (!root.hasAttribute('data-theme') &&
+       window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var next = dark ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try {{ localStorage.setItem('aperture-theme', next); }} catch (e) {{}}
+  }});
+}});
+</script>
 </head>
 <body>
+<a class="skip" href="#body">Skip to content</a>
 <div id="page">
 """
 
@@ -120,6 +149,7 @@ def masthead(up):
     <b>Operating systems and machine reasoning.</b><br>
     Built from scratch. Measured before it is claimed.
   </div>
+  <button class="themebtn" type="button" data-theme-toggle aria-label="Switch between the light and dark theme" title="Light or dark"><span class="tmoon" aria-hidden="true">&#9790;</span><span class="tsun" aria-hidden="true">&#9788;</span></button>
 </div>
 """
 
@@ -149,7 +179,7 @@ FOOTER = """
 <div id="footer">
   <p>GLaDOS, Aperture Science and Portal are properties of Valve Corporation. This project is independent and is not affiliated with, endorsed by, or connected to Valve in any way.</p>
   <p>Copyright 2026. All rights reserved. The source is published so it can be read; redistribution and derivatives need asking. One file (<code>src/dev/rtl8188eu_tables.rs</code>) is GPL-2.0 from the Linux kernel and carries its own terms; borrowed diagrams are listed on <a href="https://glados.aperture.institute/credits.html">the credits page</a>.</p>
-  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-09-01.</p>
+  <p>No cookies, no analytics, no telemetry of any kind. Last updated 2026-12-09.</p>
 </div>
 
 </div>
@@ -182,7 +212,7 @@ def sitemap(pages):
     for path, _, _, _, _, _ in pages:
         loc = SITE + "/" + ("" if path == "index.html" else path.replace("index.html", ""))
         pri = "1.0" if path == "index.html" else "0.8"
-        urls.append('<url><loc>%s</loc><lastmod>2026-09-01</lastmod>'
+        urls.append('<url><loc>%s</loc><lastmod>2026-12-09</lastmod>'
                     '<changefreq>weekly</changefreq><priority>%s</priority></url>' % (loc, pri))
     with open(os.path.join(HERE, "sitemap.xml"), "w", encoding="utf-8", newline="\n") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n'
