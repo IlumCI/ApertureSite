@@ -67,7 +67,7 @@ PAGES = [
      [("Research", "/research/"), ("Wrong without being broken", None)]),
     ("research/felixitas-and-glados.html", "post-felixitas", "research",
      "Felixitas, and the road into ring 0",
-     "A local 35B-A3B coding model with measured results, and the three routes "
+     "A local 18.5B-A1.3B coding model with measured results, and the three routes "
      "by which its verified traces, harness and architecture could meet a "
      "ring-0 operating system.",
      [("Research", "/research/"), ("Felixitas and GLaDOS", None)]),

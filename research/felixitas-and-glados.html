@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Felixitas, and the road into ring 0</title>
-<meta name="description" content="A local 35B-A3B coding model with measured results, and the three routes by which its verified traces, harness and architecture could meet a ring-0 operating system.">
+<meta name="description" content="A local 18.5B-A1.3B coding model with measured results, and the three routes by which its verified traces, harness and architecture could meet a ring-0 operating system.">
 <link rel="canonical" href="https://aperture.institute/research/felixitas-and-glados.html">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Aperture Institute">
 <meta property="og:title" content="Felixitas, and the road into ring 0">
-<meta property="og:description" content="A local 35B-A3B coding model with measured results, and the three routes by which its verified traces, harness and architecture could meet a ring-0 operating system.">
+<meta property="og:description" content="A local 18.5B-A1.3B coding model with measured results, and the three routes by which its verified traces, harness and architecture could meet a ring-0 operating system.">
 <meta property="og:url" content="https://aperture.institute/research/felixitas-and-glados.html">
 <meta property="og:image" content="https://aperture.institute/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Felixitas, and the road into ring 0">
-<meta name="twitter:description" content="A local 35B-A3B coding model with measured results, and the three routes by which its verified traces, harness and architecture could meet a ring-0 operating system.">
+<meta name="twitter:description" content="A local 18.5B-A1.3B coding model with measured results, and the three routes by which its verified traces, harness and architecture could meet a ring-0 operating system.">
 <meta name="twitter:image" content="https://aperture.institute/img/og.png">
 <link rel="icon" href="../img/icon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
@@ -101,8 +101,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
   <h2 id="model">The model</h2>
 
-  <p>Felixitas is a 35B-A3B sparse model: 128 experts per layer, eight active
-  per token, with hybrid attention that keeps ten full-attention layers and
+  <p>Felixitas is an 18.5B-A1.3B sparse model: 128 experts per layer, eight
+  active per token, with hybrid attention that keeps ten full-attention layers and
   thirty Gated-DeltaNet layers. The release quantisation is an importance-matrix
   guided IQ3 mix in a single 8.3&nbsp;GB GGUF. It is a coding model, built for
   writing, reading, debugging and verifying code. General knowledge is out of
@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', function () {
   against the reference, token for token. The result is a small model whose
   training came from a much larger one, with the capability table unchanged.</p>
 
-  <p>The 35B writes the textbook. The 0.6B sits in ring 0 and takes the exam.</p>
+  <p>The 18.5B writes the textbook. The 0.6B sits in ring 0 and takes the exam.</p>
 
   <h3>Harness techniques as applets</h3>
 
@@ -281,7 +281,7 @@ verification    hidden tests            no claim before a run</pre>
     <div class="t">The fit</div>
     <div class="c">
       <dl>
-        <dt>Felixitas</dt><dd>35B-A3B MoE, 128 experts</dd>
+        <dt>Felixitas</dt><dd>18.5B-A1.3B MoE, 128 experts</dd>
         <dt>Release weights</dt><dd>8.3 GB IQ3 GGUF</dd>
         <dt>Kernel model</dt><dd>Qwen3-0.6B dense, v3 file</dd>
         <dt>Kernel heap</dt><dd>320 MiB contiguous</dd>

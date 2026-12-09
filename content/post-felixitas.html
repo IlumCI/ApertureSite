@@ -31,8 +31,8 @@
 
   <h2 id="model">The model</h2>
 
-  <p>Felixitas is a 35B-A3B sparse model: 128 experts per layer, eight active
-  per token, with hybrid attention that keeps ten full-attention layers and
+  <p>Felixitas is an 18.5B-A1.3B sparse model: 128 experts per layer, eight
+  active per token, with hybrid attention that keeps ten full-attention layers and
   thirty Gated-DeltaNet layers. The release quantisation is an importance-matrix
   guided IQ3 mix in a single 8.3&nbsp;GB GGUF. It is a coding model, built for
   writing, reading, debugging and verifying code. General knowledge is out of
@@ -139,7 +139,7 @@
   against the reference, token for token. The result is a small model whose
   training came from a much larger one, with the capability table unchanged.</p>
 
-  <p>The 35B writes the textbook. The 0.6B sits in ring 0 and takes the exam.</p>
+  <p>The 18.5B writes the textbook. The 0.6B sits in ring 0 and takes the exam.</p>
 
   <h3>Harness techniques as applets</h3>
 
@@ -211,7 +211,7 @@ verification    hidden tests            no claim before a run</pre>
     <div class="t">The fit</div>
     <div class="c">
       <dl>
-        <dt>Felixitas</dt><dd>35B-A3B MoE, 128 experts</dd>
+        <dt>Felixitas</dt><dd>18.5B-A1.3B MoE, 128 experts</dd>
         <dt>Release weights</dt><dd>8.3 GB IQ3 GGUF</dd>
         <dt>Kernel model</dt><dd>Qwen3-0.6B dense, v3 file</dd>
         <dt>Kernel heap</dt><dd>320 MiB contiguous</dd>
